@@ -13,7 +13,12 @@ export function toAbsoluteImageUrl(req: Request, imageUrl?: string | null): stri
   }
 
   // Determine base host dynamically or from environment
-  const baseUrl = process.env.BASE_URL || `${req.protocol}://${req.get('host') || 'localhost:3000'}`;
+  const protoHeader = req.headers['x-forwarded-proto'];
+  const protocol =
+    (Array.isArray(protoHeader) ? protoHeader[0] : protoHeader)?.split(',')[0].trim() ||
+    req.protocol ||
+    'https';
+  const baseUrl = process.env.BASE_URL || `${protocol}://${req.get('host') || 'shop.avinia.ir'}`;
   const cleanPath = imageUrl.startsWith('/') ? imageUrl : `/${imageUrl}`;
-  return `${baseUrl}${cleanPath}`;
+  return `${baseUrl.replace(/\/$/, '')}${cleanPath}`;
 }

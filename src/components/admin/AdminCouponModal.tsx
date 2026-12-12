@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { Coupon, CouponDiscountType } from '../../types/api';
+import { apiFetch } from '../../config/api';
 
 interface AdminCouponModalProps {
   isOpen: boolean;
@@ -31,7 +32,7 @@ export const AdminCouponModal: React.FC<AdminCouponModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/v1/coupons/admin', {
+      const res = await apiFetch('/api/v1/coupons/admin', {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -72,7 +73,7 @@ export const AdminCouponModal: React.FC<AdminCouponModalProps> = ({
     setSuccessMsg(null);
 
     try {
-      const res = await fetch('/api/v1/coupons/admin', {
+      const res = await apiFetch('/api/v1/coupons/admin', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -111,7 +112,7 @@ export const AdminCouponModal: React.FC<AdminCouponModalProps> = ({
   const handleToggleActive = async (coupon: Coupon) => {
     if (!token) return;
     try {
-      const res = await fetch(`/api/v1/coupons/admin/${coupon.id}`, {
+      const res = await apiFetch(`/api/v1/coupons/admin/${coupon.id}`, {
         method: 'PUT',
         headers: {
           'Content-Type': 'application/json',
@@ -135,7 +136,7 @@ export const AdminCouponModal: React.FC<AdminCouponModalProps> = ({
   const handleDeleteCoupon = async (id: number) => {
     if (!token || !window.confirm('آیا از حذف این کد تخفیف اطمینان دارید؟')) return;
     try {
-      const res = await fetch(`/api/v1/coupons/admin/${id}`, {
+      const res = await apiFetch(`/api/v1/coupons/admin/${id}`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`,

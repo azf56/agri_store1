@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { WishlistItem } from '../types/api.js';
-import { resolveMediaUrl } from '../config/api.js';
+import { apiFetch, resolveMediaUrl } from '../config/api.js';
 import { Heart, Trash2, ShoppingCart, Package } from 'lucide-react';
 
 interface WishlistModalProps {
@@ -28,7 +28,7 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
     setLoading(true);
     setError(null);
     try {
-      const res = await fetch('/api/v1/wishlist', {
+      const res = await apiFetch('/api/v1/wishlist', {
         headers: {
           Authorization: `Bearer ${token}`,
         },
@@ -56,7 +56,7 @@ export const WishlistModal: React.FC<WishlistModalProps> = ({
     if (!token) return;
     setActionLoadingId(productId);
     try {
-      const res = await fetch(`/api/v1/wishlist/${productId}`, {
+      const res = await apiFetch(`/api/v1/wishlist/${productId}`, {
         method: 'DELETE',
         headers: {
           Authorization: `Bearer ${token}`,
