@@ -14,7 +14,10 @@ import {
   Phone,
   Tag,
   FileText,
-  Printer
+  Printer,
+  CreditCard,
+  ExternalLink,
+  RefreshCw
 } from 'lucide-react';
 import { Order, OrderStatus } from '../types/api.js';
 import { apiFetch, resolveMediaUrl } from '../config/api.js';
@@ -202,34 +205,145 @@ export const OrderDetailModal: React.FC<OrderDetailModalProps> = ({
                 </div>
 
                 <div className="space-y-1">
-                  <span className="text-[11px] text-[#8C887D] block">وضعیت فعلی سفارش:</span>
+                  <span className="text-[11px] text-[#8C887D] block">وضعیت سفارش:</span>
                   <div>{getStatusBadge(order.status)}</div>
+                </div>
+
+                <div className="space-y-1">
+                  <span className="text-[11px] text-[#8C887D] block">روش و وضعیت پرداخت:</span>
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-bold ${
+                      order.payment_status === 'paid'
+                        ? 'bg-[#E8F0EC] text-[#2D4F3E] border border-[#D2E3D8]'
+                        : order.payment_status === 'failed'
+                        ? 'bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]'
+                        : 'bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]'
+                    }`}>
+                      {order.payment_status === 'paid'
+                        ? 'پرداخت‌شده'
+                        : order.payment_status === 'failed'
+                        ? 'پرداخت ناموفق'
+                        : 'در انتظار پرداخت'}
+                    </span>
+                    <span className="text-[11px] text-slate-500 font-medium">
+                      ({order.payment_method === 'card_to_card' ? 'کارت به کارت' : order.payment_method === 'cash_on_delivery' ? 'در محل' : 'آنلاین'})
+                    </span>
+                  </div>
                 </div>
               </div>
 
-              {/* Farmer and Shipping Address */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="p-3.5 rounded-2xl bg-white border border-[#E5E1D8] space-y-2">
+              {/* Action Banner for Unpaid or Card-to-Card Orders */}
+              {order.payment_status !== 'paid' && order.payment_method === 'online' && (
+                <div className="p-3.5 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+                  <div className="text-xs text-emerald-950 space-y-0.5">
+                    <div className="font-bold flex items-center gap-1.5 text-emerald-800">
+                      <CreditCard className="w-4 h-4 text-emerald-600" />
+                      <span>این سفارش هنوز پرداخت نشده است</span>
+                    </div>
+                    <div className="text-[11px] text-emerald-700">
+                      می‌توانید همین حالا مبلغ {formatPrice(order.total_price)} را از طریق درگاه پرداخت بانکی شاپرک/زرین‌پال تسویه فرمایید.
+                    </div>
+                  </div>
+
+                  <button
+                    onClick={async () => {
+                      try {
+                        const res = await apiFetch('/api/v1/payment/request', {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${authToken}`,
+                          },
+                          body: JSON.stringify({
+                            order_id: order.id,
+                            gateway: 'zarinpal',
+                          }),
+                        });
+                        const data = await res.json();
+                        if (res.ok && data.success && data.payment_url) {
+                          window.open(data.payment_url, '_blank');
+                        }
+                      } catch (err) {
+                        console.error('Payment request error:', err);
+                      }
+                    }}
+                    className="px-4 py-2 bg-[#2D4F3E] hover:bg-[#234032] text-white text-xs font-bold rounded-xl transition-all shadow-xs flex items-center gap-1.5 shrink-0"
+                  >
+                    <CreditCard className="w-3.5 h-3.5" />
+                    <span>پرداخت آنلاین درگاه زرین‌پال</span>
+                    <ExternalLink className="w-3 h-3" />
+                  </button>
+                </div>
+              )}
+
+              {order.payment_method === 'card_to_card' && order.payment_status !== 'paid' && (
+                <div className="p-3.5 rounded-2xl bg-amber-50/80 border border-amber-200 text-xs space-y-2">
+                  <div className="font-bold text-amber-900 flex items-center gap-1.5">
+                    <CreditCard className="w-4 h-4 text-amber-700" />
+                    <span>اطلاعات واریز کارت به کارت (مبلغ: {formatPrice(order.total_price)}):</span>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <div className="p-2 bg-white rounded-lg border border-amber-200">
+                      <span className="text-[11px] text-slate-500 block">شماره کارت بانک ملی:</span>
+                      <span className="font-mono font-bold text-sm tracking-wide text-slate-900 select-all" dir="ltr">
+                        6037 - 9975 - 9999 - 1111
+                      </span>
+                    </div>
+                    <div className="p-2 bg-white rounded-lg border border-amber-200">
+                      <span className="text-[11px] text-slate-500 block">صاحب حساب:</span>
+                      <span className="font-bold text-slate-800">فروشگاه نهاده‌های کشاورزی آوینیا</span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-amber-800">
+                    لطفاً پس از انتقال وجه، کد رهگیری فیش واریز را همراه با کد رهگیری سفارش به پشتیبانی ارسال فرمایید.
+                  </p>
+                </div>
+              )}
+
+              {/* Farmer and Shipping / Payment Details */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                <div className="p-3.5 rounded-2xl bg-white border border-[#E5E1D8] space-y-1.5">
                   <span className="font-bold text-[#2D4F3E] flex items-center gap-1.5">
                     <UserIcon className="w-4 h-4 text-[#8BA888]" />
                     <span>اطلاعات خریدار:</span>
                   </span>
                   <p className="text-[#3C3A33]">
-                    <strong>نام کشاورز:</strong> {order.user?.full_name || 'ثبت شده در سیستم'}
+                    <strong>نام:</strong> {order.user?.full_name || 'ثبت شده'}
                   </p>
                   <p className="text-[#3C3A33]">
-                    <strong>شماره تماس:</strong> {order.user?.phone_number || 'نامشخص'}
+                    <strong>تماس:</strong> {order.user?.phone_number || 'نامشخص'}
                   </p>
                 </div>
 
-                <div className="p-3.5 rounded-2xl bg-white border border-[#E5E1D8] space-y-2">
+                <div className="p-3.5 rounded-2xl bg-white border border-[#E5E1D8] space-y-1.5">
+                  <span className="font-bold text-[#2D4F3E] flex items-center gap-1.5">
+                    <Truck className="w-4 h-4 text-[#2D4F3E]" />
+                    <span>روش ارسال:</span>
+                  </span>
+                  <p className="text-[#3C3A33]">
+                    <strong>شیوه:</strong> {
+                      order.shipping_method === 'post' ? 'پست پیشتاز' :
+                      order.shipping_method === 'courier' ? 'پیک شهری' : 'باربری بین‌شهری (پس‌کرایه)'
+                    }
+                  </p>
+                  <p className="text-[#3C3A33]">
+                    <strong>هزینه ارسال:</strong> {order.shipping_cost > 0 ? formatPrice(order.shipping_cost) : 'پس‌کرایه (رایگان ثبت)'}
+                  </p>
+                </div>
+
+                <div className="p-3.5 rounded-2xl bg-white border border-[#E5E1D8] space-y-1.5">
                   <span className="font-bold text-[#2D4F3E] flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-[#C27E47]" />
-                    <span>آدرس و محل تحویل نهاده:</span>
+                    <span>محل تحویل:</span>
                   </span>
-                  <p className="text-[#3C3A33] leading-relaxed">
+                  <p className="text-[#3C3A33] leading-relaxed line-clamp-3">
                     {order.shipping_address || 'آدرس پیش‌فرض مزرعه'}
                   </p>
+                  {order.payment_ref_id && (
+                    <p className="text-[11px] text-[#2D4F3E] font-mono">
+                      کد پیگیری بانکی: {order.payment_ref_id}
+                    </p>
+                  )}
                 </div>
               </div>
 

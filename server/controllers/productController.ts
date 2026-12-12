@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
-import { Product, Category, ProductType } from '../models/index.js';
+import { Product, Category, ProductType, ProductTierPrice } from '../models/index.js';
 import { Op } from 'sequelize';
 import { JWT_SECRET, devError } from '../config/env.js';
 
@@ -115,6 +115,11 @@ export const getAllProducts = async (req: Request, res: Response): Promise<void>
           as: 'category',
           attributes: ['id', 'name', 'description'],
         },
+        {
+          model: ProductTierPrice,
+          as: 'tier_prices',
+          attributes: ['id', 'min_quantity', 'unit_price', 'discount_label'],
+        },
       ],
       order,
       limit: limitNum,
@@ -149,6 +154,11 @@ export const getProductById = async (req: Request, res: Response): Promise<void>
           model: Category,
           as: 'category',
           attributes: ['id', 'name', 'description'],
+        },
+        {
+          model: ProductTierPrice,
+          as: 'tier_prices',
+          attributes: ['id', 'min_quantity', 'unit_price', 'discount_label'],
         },
       ],
     });

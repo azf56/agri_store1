@@ -41,10 +41,13 @@ import {
   Order,
   OrderStatus,
   AdminDashboardStats,
+  Recommendation,
 } from '../types/api';
 import { apiFetch } from '../config/api';
 import { AdminInvoiceModal } from './admin/AdminInvoiceModal';
 import { AdminQuickStockModal } from './admin/AdminQuickStockModal';
+import { AdminTierPriceModal } from './admin/AdminTierPriceModal';
+import { AdminCouponModal } from './admin/AdminCouponModal';
 
 interface AdminPanelProps {
   user: User | null;
@@ -63,7 +66,12 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   onNavigateToAuth,
   onLoginSuccess,
 }) => {
-  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'products' | 'categories' | 'terminal'>('dashboard');
+  const [activeTab, setActiveTab] = useState<'dashboard' | 'orders' | 'products' | 'categories' | 'recommendations' | 'terminal'>('dashboard');
+
+  // Coupon and Recommendations State
+  const [isCouponModalOpen, setIsCouponModalOpen] = useState(false);
+  const [adminRecommendations, setAdminRecommendations] = useState<Recommendation[]>([]);
+  const [loadingRecommendations, setLoadingRecommendations] = useState(false);
 
   // Dashboard Stats State
   const [stats, setStats] = useState<AdminDashboardStats | null>(null);
@@ -74,6 +82,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   const [orders, setOrders] = useState<Order[]>([]);
   const [loadingOrders, setLoadingOrders] = useState(false);
   const [ordersFilterStatus, setOrdersFilterStatus] = useState<string>('all');
+  const [ordersFilterPaymentStatus, setOrdersFilterPaymentStatus] = useState<string>('all');
   const [ordersSearch, setOrdersSearch] = useState<string>('');
   const [expandedOrderId, setExpandedOrderId] = useState<number | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<number | null>(null);
@@ -92,6 +101,10 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
   // Quick Stock Modal State
   const [quickStockProduct, setQuickStockProduct] = useState<Product | null>(null);
   const [isQuickStockOpen, setIsQuickStockOpen] = useState(false);
+
+  // Tier Price (Wholesale) Modal State
+  const [tierPriceProduct, setTierPriceProduct] = useState<Product | null>(null);
+  const [isTierPriceModalOpen, setIsTierPriceModalOpen] = useState(false);
 
   // Full Product Create / Edit Modal State
   const [isProductModalOpen, setIsProductModalOpen] = useState(false);
@@ -164,6 +177,7 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
     try {
       const params = new URLSearchParams();
       if (ordersFilterStatus !== 'all') params.append('status', ordersFilterStatus);
+      if (ordersFilterPaymentStatus !== 'all') params.append('payment_status', ordersFilterPaymentStatus);
       if (ordersSearch.trim()) params.append('search', ordersSearch.trim());
       params.append('limit', '100');
 
@@ -181,6 +195,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       console.error('Error fetching admin orders:', err);
     } finally {
       setLoadingOrders(false);
+    }
+  };
+
+  // 3. Fetch Expert Recommendations (Agriculture Monitoring)
+  const fetchAdminRecommendations = async () => {
+    if (!token || !isAdmin) return;
+    setLoadingRecommendations(true);
+    try {
+      const res = await apiFetch('/api/v1/admin/recommendations', {
+        headers: {
+          Authorization: `Bearer ${token}`,
+          Accept: 'application/json',
+        },
+      });
+      const data = await res.json();
+      if (data.success) {
+        setAdminRecommendations(data.data || []);
+      }
+    } catch (err) {
+      console.error('Error fetching admin recommendations:', err);
+    } finally {
+      setLoadingRecommendations(false);
     }
   };
 
@@ -211,15 +247,17 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       fetchStats();
       fetchOrders();
       fetchAdminProducts();
+      fetchAdminRecommendations();
     }
   }, [isAdmin, token]);
 
   // Refetch orders when filter changes
   useEffect(() => {
-    if (isAdmin && token && activeTab === 'orders') {
-      fetchOrders();
+    if (isAdmin && token) {
+      if (activeTab === 'orders') fetchOrders();
+      if (activeTab === 'recommendations') fetchAdminRecommendations();
     }
-  }, [ordersFilterStatus, activeTab]);
+  }, [ordersFilterStatus, ordersFilterPaymentStatus, activeTab]);
 
 
   // Update Order Status
@@ -808,6 +846,28 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         </button>
 
         <button
+          id="admin-tab-recommendations"
+          onClick={() => setActiveTab('recommendations')}
+          className={`px-4 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center gap-2 ${
+            activeTab === 'recommendations'
+              ? 'bg-[#2D4F3E] text-white shadow-md'
+              : 'bg-white text-slate-700 hover:bg-slate-100 border border-slate-200'
+          }`}
+        >
+          <span className="text-base">🌱</span>
+          توصیه‌های گیاه‌پزشک ({adminRecommendations.length})
+        </button>
+
+        <button
+          id="admin-open-coupons-btn"
+          onClick={() => setIsCouponModalOpen(true)}
+          className="px-4 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center gap-2 bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-300 mr-auto"
+        >
+          <span>🏷️</span>
+          مدیریت کدهای تخفیف
+        </button>
+
+        <button
           id="admin-tab-terminal"
           onClick={() => setActiveTab('terminal')}
           className={`px-4 py-2.5 rounded-xl font-bold text-sm transition-all flex items-center gap-2 ${
@@ -898,6 +958,56 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
               </div>
               <p className="text-xs text-slate-400">
                 کل کاربران: {stats ? stats.total_users.toLocaleString('fa-IR') : '...'}
+              </p>
+            </div>
+          </div>
+
+          {/* Secondary Metric Cards: Unpaid Orders, Pending Recommendations, Active Coupons */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white p-5 rounded-2xl border border-rose-200 bg-rose-50/30 shadow-sm space-y-2 hover:border-rose-400 transition-colors">
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-bold text-rose-800">سفارش‌های در انتظار پرداخت</span>
+                <span className="w-8 h-8 rounded-lg bg-rose-100 text-rose-700 flex items-center justify-center font-bold text-sm">💳</span>
+              </div>
+              <div className="text-2xl font-black text-rose-700 font-mono">
+                {stats?.unpaid_orders_count !== undefined ? stats.unpaid_orders_count.toLocaleString('fa-IR') : '۰'}
+                <span className="text-xs text-rose-600 font-normal mr-1 font-sans">سفارش</span>
+              </div>
+              <p className="text-xs text-rose-600">
+                فاکتورهای نیازمند پیگیری پرداخت کشاورز
+              </p>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-emerald-200 bg-emerald-50/30 shadow-sm space-y-2 hover:border-emerald-400 transition-colors">
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-bold text-emerald-800">توصیه‌های در انتظار گیاه‌پزشک</span>
+                <span className="w-8 h-8 rounded-lg bg-emerald-100 text-emerald-700 flex items-center justify-center font-bold text-sm">🌱</span>
+              </div>
+              <div className="text-2xl font-black text-emerald-700 font-mono">
+                {stats?.pending_recommendations_count !== undefined ? stats.pending_recommendations_count.toLocaleString('fa-IR') : '۰'}
+                <span className="text-xs text-emerald-600 font-normal mr-1 font-sans">نسخه</span>
+              </div>
+              <p className="text-xs text-emerald-600">
+                نسخه‌های صادرشده منتظر تایید یا خرید توسط کشاورز
+              </p>
+            </div>
+
+            <div className="bg-white p-5 rounded-2xl border border-amber-200 bg-amber-50/30 shadow-sm space-y-2 hover:border-amber-400 transition-colors">
+              <div className="flex justify-between items-center">
+                <span className="text-xs font-bold text-amber-800">کدهای تخفیف فعال</span>
+                <button
+                  onClick={() => setIsCouponModalOpen(true)}
+                  className="text-xs bg-amber-600 hover:bg-amber-700 text-white px-2.5 py-1 rounded-lg font-bold transition"
+                >
+                  مدیریت کدها
+                </button>
+              </div>
+              <div className="text-2xl font-black text-amber-700 font-mono">
+                {stats?.active_coupons_count !== undefined ? stats.active_coupons_count.toLocaleString('fa-IR') : '۰'}
+                <span className="text-xs text-amber-600 font-normal mr-1 font-sans">کوپن فعال</span>
+              </div>
+              <p className="text-xs text-amber-600">
+                ابزارهای بازاریابی و افزایش فروش جاری فروشگاه
               </p>
             </div>
           </div>
@@ -1310,8 +1420,24 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         <td className="p-3.5 text-slate-600">
                           {prod.category?.name || categories.find((c) => c.id === prod.category_id)?.name || '-'}
                         </td>
-                        <td className="p-3.5 font-bold font-mono text-slate-900">
-                          {prod.price.toLocaleString('fa-IR')}
+                        <td className="p-3.5">
+                          <div className="font-bold font-mono text-slate-900">
+                            {prod.price.toLocaleString('fa-IR')}
+                          </div>
+                          {prod.tier_prices && prod.tier_prices.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setTierPriceProduct(prod);
+                                setIsTierPriceModalOpen(true);
+                              }}
+                              className="text-[10px] text-amber-700 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-1.5 py-0.5 rounded flex items-center gap-1 mt-1 font-medium transition-colors cursor-pointer"
+                              title="مشاهده پله‌های قیمت عمده"
+                            >
+                              <Layers className="w-3 h-3 text-amber-600" />
+                              <span>{prod.tier_prices.length} پله عمده</span>
+                            </button>
+                          )}
                         </td>
                         <td className="p-3.5">
                           <button
@@ -1362,6 +1488,19 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                         </td>
                         <td className="p-3.5 text-center">
                           <div className="flex items-center justify-center gap-1.5">
+                            <button
+                              onClick={() => {
+                                setTierPriceProduct(prod);
+                                setIsTierPriceModalOpen(true);
+                              }}
+                              className="p-1.5 bg-slate-100 hover:bg-amber-100 hover:text-amber-800 text-slate-700 rounded-lg transition-colors relative"
+                              title="مدیریت پله‌های قیمت عمده و تیراژ (ProductTierPrice)"
+                            >
+                              <Layers className="w-4 h-4 text-amber-600" />
+                              {prod.tier_prices && prod.tier_prices.length > 0 && (
+                                <span className="absolute -top-1 -right-1 w-2.5 h-2.5 bg-amber-500 rounded-full border-2 border-white" />
+                              )}
+                            </button>
                             <button
                               onClick={() => handleOpenQuickStock(prod)}
                               className="p-1.5 bg-slate-100 hover:bg-emerald-100 hover:text-emerald-700 text-slate-700 rounded-lg transition-colors"
@@ -1441,6 +1580,30 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
                   className="w-full pr-9 pl-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2D4F3E]"
                 />
               </div>
+            </div>
+
+            {/* Payment Status Filter Buttons */}
+            <div className="flex flex-wrap items-center gap-1.5 pt-3 border-t border-slate-100">
+              <span className="text-xs text-slate-500 font-bold ml-1">وضعیت پرداخت:</span>
+              {[
+                { id: 'all', label: 'همه وضعیت‌های پرداخت' },
+                { id: 'paid', label: 'پرداخت‌شده' },
+                { id: 'unpaid', label: 'پرداخت‌نشده' },
+                { id: 'failed', label: 'ناموفق' },
+                { id: 'refunded', label: 'مسترد شده' },
+              ].map((pst) => (
+                <button
+                  key={pst.id}
+                  onClick={() => setOrdersFilterPaymentStatus(pst.id)}
+                  className={`px-3 py-1 rounded-xl text-xs font-semibold transition-all ${
+                    ordersFilterPaymentStatus === pst.id
+                      ? 'bg-amber-600 text-white shadow-xs font-bold'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {pst.label}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -1794,6 +1957,149 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
       )}
 
       {/* ========================================================================= */}
+      {/* 5. EXPERT RECOMMENDATIONS VIEW (AGRICULTURE MONITORING SYSTEM) */}
+      {/* ========================================================================= */}
+      {activeTab === 'recommendations' && (
+        <div id="admin-recommendations-view" className="space-y-6">
+          <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center text-2xl font-bold">
+                🌱
+              </div>
+              <div>
+                <h2 className="text-lg font-black text-slate-800">
+                  توصیه‌های گیاه‌پزشکی و نسخه‌های کشاورزی
+                </h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  پایش پیوند سامانه نظارت کشاورزی با فروشگاه • نظارت بر نسخه‌های تجویزی کارشناسان برای کشاورزان
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <button
+                onClick={fetchAdminRecommendations}
+                disabled={loadingRecommendations}
+                className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold rounded-xl transition flex items-center gap-1.5"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${loadingRecommendations ? 'animate-spin' : ''}`} />
+                <span>بروزرسانی لیست</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Quick Metrics */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-xs">
+              <span className="text-xs text-slate-500 font-bold">کل نسخه‌ها</span>
+              <div className="text-xl font-black text-slate-800 font-mono mt-1">
+                {adminRecommendations.length.toLocaleString('fa-IR')}
+              </div>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-amber-200 bg-amber-50/20 shadow-xs">
+              <span className="text-xs text-amber-700 font-bold">در انتظار اقدام کشاورز</span>
+              <div className="text-xl font-black text-amber-800 font-mono mt-1">
+                {adminRecommendations.filter((r) => r.status === 'pending').length.toLocaleString('fa-IR')}
+              </div>
+            </div>
+            <div className="bg-white p-4 rounded-xl border border-emerald-200 bg-emerald-50/20 shadow-xs">
+              <span className="text-xs text-emerald-700 font-bold">پذیرفته‌شده / ثبت سفارش</span>
+              <div className="text-xl font-black text-emerald-800 font-mono mt-1">
+                {adminRecommendations.filter((r) => r.status === 'accepted' || r.status === 'ordered').length.toLocaleString('fa-IR')}
+              </div>
+            </div>
+          </div>
+
+          {/* Recommendations Table */}
+          {loadingRecommendations ? (
+            <div className="text-center py-16 bg-white rounded-2xl border border-slate-200">
+              <RefreshCw className="w-8 h-8 text-emerald-600 animate-spin mx-auto mb-2" />
+              <p className="text-xs text-slate-500">در حال واکشی توصیه‌های گیاه‌پزشک از دیتابیس...</p>
+            </div>
+          ) : adminRecommendations.length === 0 ? (
+            <div className="text-center py-16 bg-white rounded-2xl border border-dashed border-slate-300">
+              <p className="text-sm font-bold text-slate-700">هنوز توصیه‌ای از سوی کارشناسان ثبت نشده است.</p>
+              <p className="text-xs text-slate-400 mt-1">کارشناسان با نقش expert می‌توانند برای کشاورزان نسخه فنی سم و کود صادر نمایند.</p>
+            </div>
+          ) : (
+            <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-right text-xs">
+                  <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+                    <tr>
+                      <th className="py-3 px-4">#</th>
+                      <th className="py-3 px-4">کشاورز / مزرعه</th>
+                      <th className="py-3 px-4">کارشناس صادرکننده</th>
+                      <th className="py-3 px-4">نهاده تجویزی</th>
+                      <th className="py-3 px-4">مقدار</th>
+                      <th className="py-3 px-4">دستور مصرف / توضیحات فنی</th>
+                      <th className="py-3 px-4">وضعیت</th>
+                      <th className="py-3 px-4">تاریخ صدور</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {adminRecommendations.map((rec) => (
+                      <tr key={rec.id} className="hover:bg-slate-50/70 transition">
+                        <td className="py-3 px-4 font-mono font-bold text-slate-400">
+                          #{rec.id}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-bold text-slate-900">{rec.farmer?.full_name || 'کشاورز'}</div>
+                          <div className="text-[11px] text-slate-500 font-mono">{rec.farmer?.phone_number}</div>
+                          {(rec.farmer?.main_crop || rec.farmer?.land_area) && (
+                            <div className="text-[10px] text-emerald-800 bg-emerald-50 px-1.5 py-0.5 rounded mt-1 inline-block">
+                              {rec.farmer?.main_crop ? `کشت: ${rec.farmer.main_crop}` : ''}
+                              {rec.farmer?.land_area ? ` • ${rec.farmer.land_area} هکتار` : ''}
+                            </div>
+                          )}
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-bold text-slate-800">{rec.expert?.full_name || 'گیاه‌پزشک'}</div>
+                          <div className="text-[11px] text-slate-400 font-mono">{rec.expert?.phone_number}</div>
+                        </td>
+                        <td className="py-3 px-4">
+                          <div className="font-bold text-emerald-900">{rec.product?.name || `کالای #${rec.product_id}`}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {rec.product?.brand && <span>{rec.product.brand} • </span>}
+                            <span>{rec.product?.product_type}</span>
+                          </div>
+                        </td>
+                        <td className="py-3 px-4 font-mono font-bold text-slate-800">
+                          {rec.quantity.toLocaleString('fa-IR')} عدد
+                        </td>
+                        <td className="py-3 px-4 max-w-xs text-slate-700 leading-relaxed">
+                          {rec.note || 'بدون توضیحات تکمیلی'}
+                        </td>
+                        <td className="py-3 px-4">
+                          <span className={`inline-block px-2.5 py-1 rounded-full font-bold text-[11px] ${
+                            rec.status === 'pending'
+                              ? 'bg-amber-100 text-amber-800 border border-amber-200'
+                              : rec.status === 'accepted'
+                              ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                              : rec.status === 'ordered'
+                              ? 'bg-emerald-100 text-emerald-800 border border-emerald-200'
+                              : 'bg-rose-100 text-rose-800 border border-rose-200'
+                          }`}>
+                            {rec.status === 'pending' && 'در انتظار'}
+                            {rec.status === 'accepted' && 'پذیرفته‌شده'}
+                            {rec.status === 'ordered' && 'ثبت سفارش'}
+                            {rec.status === 'rejected' && 'رد شده'}
+                          </span>
+                        </td>
+                        <td className="py-3 px-4 text-slate-400 font-mono text-[11px]">
+                          {new Date(rec.created_at).toLocaleDateString('fa-IR')}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* ========================================================================= */}
       {/* QUICK STOCK ADJUSTMENT MODAL */}
       {/* ========================================================================= */}
       <AdminQuickStockModal
@@ -1816,6 +2122,36 @@ export const AdminPanel: React.FC<AdminPanelProps> = ({
         order={selectedInvoiceOrder}
         isOpen={isInvoiceModalOpen}
         onClose={() => setIsInvoiceModalOpen(false)}
+      />
+
+      {/* ========================================================================= */}
+      {/* WHOLESALE TIER PRICING MODAL */}
+      {/* ========================================================================= */}
+      <AdminTierPriceModal
+        product={tierPriceProduct}
+        isOpen={isTierPriceModalOpen}
+        token={token}
+        onClose={() => {
+          setIsTierPriceModalOpen(false);
+          setTierPriceProduct(null);
+        }}
+        onSuccess={() => {
+          fetchAdminProducts();
+          onRefreshCatalog();
+        }}
+        showToast={showToast}
+      />
+
+      {/* ========================================================================= */}
+      {/* PROMOTIONAL COUPONS MODAL */}
+      {/* ========================================================================= */}
+      <AdminCouponModal
+        isOpen={isCouponModalOpen}
+        token={token}
+        onClose={() => {
+          setIsCouponModalOpen(false);
+          fetchStats();
+        }}
       />
 
       {/* ========================================================================= */}

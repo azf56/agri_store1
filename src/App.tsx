@@ -12,6 +12,10 @@ import { ApiWorkbench } from './components/ApiWorkbench.js';
 import { CpanelGuide } from './components/CpanelGuide.js';
 import { OfflineIndicator } from './components/OfflineIndicator.js';
 import { ToastNotification, ToastMessage, ToastType } from './components/ToastNotification.js';
+import { WishlistModal } from './components/WishlistModal.js';
+import { ExpertRecommendationModal } from './components/expert/ExpertRecommendationModal.js';
+import { FarmerRecommendationsView } from './components/farmer/FarmerRecommendationsView.js';
+import { AgriManageView } from './components/agrimanage/AgriManageView.js';
 import { Product, Category, SystemStatusResponse, User, CartData, Order } from './types/api.js';
 import { apiFetch } from './config/api.js';
 
@@ -60,6 +64,77 @@ export default function App() {
   // Modals
   const [productModalOpen, setProductModalOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
+
+  // Wishlist and Recommendation Modals & State
+  const [wishlistProductIds, setWishlistProductIds] = useState<number[]>([]);
+  const [isWishlistOpen, setIsWishlistOpen] = useState(false);
+  const [isExpertModalOpen, setIsExpertModalOpen] = useState(false);
+  const [isFarmerRecsModalOpen, setIsFarmerRecsModalOpen] = useState(false);
+  const [pendingRecsCount, setPendingRecsCount] = useState(0);
+
+  // Fetch Wishlist
+  const fetchWishlist = useCallback(async (token: string) => {
+    try {
+      const res = await apiFetch('/api/v1/wishlist', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          setWishlistProductIds(json.data.map((item: any) => item.product_id));
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching wishlist:', err);
+    }
+  }, []);
+
+  // Toggle Wishlist item
+  const handleToggleWishlist = async (productId: number) => {
+    if (!authToken) {
+      showToast('info', 'برای افزودن به لیست علاقه‌مندی‌ها ابتدا وارد حساب کاربری خود شوید.');
+      setActiveTab('auth');
+      return;
+    }
+    try {
+      const res = await apiFetch(`/api/v1/wishlist/${productId}`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${authToken}` },
+      });
+      const data = await res.json();
+      if (res.ok && data.success) {
+        if (data.is_favorited) {
+          setWishlistProductIds((prev) => [...prev, productId]);
+          showToast('success', 'به لیست علاقه‌مندی‌ها اضافه شد.');
+        } else {
+          setWishlistProductIds((prev) => prev.filter((id) => id !== productId));
+          showToast('info', 'از لیست علاقه‌مندی‌ها حذف شد.');
+        }
+      } else {
+        showToast('error', data.message || 'خطا در ثبت علاقه‌مندی');
+      }
+    } catch {
+      showToast('error', 'خطا در برقراری ارتباط با سرور');
+    }
+  };
+
+  // Fetch farmer pending recommendations count
+  const fetchFarmerRecsCount = useCallback(async (token: string) => {
+    try {
+      const res = await apiFetch('/api/v1/recommendations/my', {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (res.ok) {
+        const json = await res.json();
+        if (json.success && Array.isArray(json.data)) {
+          const pending = json.data.filter((r: any) => r.status === 'pending').length;
+          setPendingRecsCount(pending);
+        }
+      }
+    } catch (err) {
+      console.error('Error fetching recommendations count:', err);
+    }
+  }, []);
 
   // 1. Fetch Cart from MySQL API
   const fetchCart = useCallback(async (token: string) => {
@@ -130,6 +205,8 @@ export default function App() {
           setCurrentUser(data.user);
           fetchCart(token);
           fetchOrders(token);
+          fetchWishlist(token);
+          fetchFarmerRecsCount(token);
           return;
         }
       }
@@ -139,10 +216,12 @@ export default function App() {
       setCurrentUser(null);
       setCart(null);
       setOrders([]);
+      setWishlistProductIds([]);
+      setPendingRecsCount(0);
     } catch {
       // Network error or offline
     }
-  }, [fetchCart, fetchOrders]);
+  }, [fetchCart, fetchOrders, fetchWishlist, fetchFarmerRecsCount]);
 
   // Check auth on startup
   useEffect(() => {
@@ -158,6 +237,8 @@ export default function App() {
     showToast('success', `خوش آمدید ${user.full_name || 'کاربر گرامی'}`, 'ورود موفق');
     fetchCart(token);
     fetchOrders(token);
+    fetchWishlist(token);
+    fetchFarmerRecsCount(token);
   };
 
   const handleLogout = () => {
@@ -165,6 +246,8 @@ export default function App() {
     setCurrentUser(null);
     setCart(null);
     setOrders([]);
+    setWishlistProductIds([]);
+    setPendingRecsCount(0);
     localStorage.removeItem('agri_jwt_token');
     showToast('info', 'از حساب کاربری خود خارج شدید.', 'خروج');
   };
@@ -376,20 +459,30 @@ export default function App() {
   };
 
   // Place Order Handler with ACID Transaction
-  const handlePlaceOrder = async (shippingAddress: string): Promise<boolean> => {
+  const handlePlaceOrder = async (
+    shippingAddress: string,
+    shippingMethod: string = 'freight',
+    paymentMethod: string = 'online',
+    couponCode?: string
+  ): Promise<{ success: boolean; orderId?: number }> => {
     if (!authToken) {
       showToast('info', 'برای ثبت سفارش ابتدا وارد حساب کاربری خود شوید.');
       setActiveTab('auth');
-      return false;
+      return { success: false };
     }
 
     const res = await apiFetch('/api/v1/orders', {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${authToken}`,
+        Authorization: `Bearer ${authToken}`,
       },
-      body: JSON.stringify({ shipping_address: shippingAddress }),
+      body: JSON.stringify({
+        shipping_address: shippingAddress,
+        shipping_method: shippingMethod,
+        payment_method: paymentMethod,
+        coupon_code: couponCode || undefined,
+      }),
     });
     const data = await res.json();
     if (res.ok && data.success) {
@@ -398,9 +491,7 @@ export default function App() {
       await fetchOrders(authToken);
       fetchProducts();
       fetchSystemStatus();
-      showToast('success', data.message || 'سفارش شما با موفقیت ثبت گردید.', 'ثبت سفارش');
-      setActiveTab('orders');
-      return true;
+      return { success: true, orderId: data.data?.id };
     } else if (res.status === 401) {
       localStorage.removeItem('agri_jwt_token');
       setAuthToken(null);
@@ -408,7 +499,7 @@ export default function App() {
       setCart(null);
       showToast('error', 'نشست شما منقضی شده است. لطفاً مجدداً وارد شوید.');
       setActiveTab('auth');
-      return false;
+      return { success: false };
     } else {
       throw new Error(data.message || 'خطا در ثبت سفارش');
     }
@@ -466,6 +557,11 @@ export default function App() {
         cartCount={cartItemsCount}
         onRefresh={handleRefreshAll}
         loading={loadingStatus || loadingProducts || loadingCategories || loadingCart}
+        onOpenWishlist={() => setIsWishlistOpen(true)}
+        wishlistCount={wishlistProductIds.length}
+        onOpenRecommendations={() => setIsFarmerRecsModalOpen(true)}
+        pendingRecommendationsCount={pendingRecsCount}
+        onOpenExpertPrescription={() => setIsExpertModalOpen(true)}
       />
 
       {/* Main Content Area */}
@@ -491,6 +587,8 @@ export default function App() {
             onEditProduct={handleOpenEditProduct}
             onDeleteProduct={handleDeleteProduct}
             onAddToCart={handleAddToCart}
+            wishlistProductIds={wishlistProductIds}
+            onToggleWishlist={handleToggleWishlist}
             selectedCategory={selectedCategory}
             setSelectedCategory={setSelectedCategory}
             selectedType={selectedType}
@@ -528,6 +626,16 @@ export default function App() {
             authToken={authToken}
             onRefreshOrders={() => authToken && fetchOrders(authToken)}
             onNavigateToCatalog={() => setActiveTab('catalog')}
+            onNavigateToAuth={() => setActiveTab('auth')}
+          />
+        )}
+
+        {activeTab === 'agrimanage' && (
+          <AgriManageView
+            currentUser={currentUser}
+            authToken={authToken}
+            onAddToCart={handleAddToCart}
+            onNavigateToCart={() => setActiveTab('cart')}
             onNavigateToAuth={() => setActiveTab('auth')}
           />
         )}
@@ -577,6 +685,38 @@ export default function App() {
         product={editingProduct}
         categories={categories}
         token={authToken}
+      />
+
+      {/* Wishlist / Favorites Modal */}
+      <WishlistModal
+        isOpen={isWishlistOpen}
+        onClose={() => setIsWishlistOpen(false)}
+        token={authToken}
+        onAddToCart={handleAddToCart}
+        onWishlistChanged={() => authToken && fetchWishlist(authToken)}
+      />
+
+      {/* Expert Recommendation Prescription Modal */}
+      <ExpertRecommendationModal
+        isOpen={isExpertModalOpen}
+        onClose={() => setIsExpertModalOpen(false)}
+        token={authToken}
+        products={products}
+        onPrescriptionSuccess={() => {
+          showToast('success', 'نسخه گیاه‌پزشکی با موفقیت برای کشاورز صادر شد.');
+          if (authToken) fetchFarmerRecsCount(authToken);
+        }}
+      />
+
+      {/* Farmer Recommendations View Modal */}
+      <FarmerRecommendationsView
+        isOpen={isFarmerRecsModalOpen}
+        onClose={() => setIsFarmerRecsModalOpen(false)}
+        token={authToken}
+        onAddToCart={handleAddToCart}
+        onRecommendationsUpdated={() => {
+          if (authToken) fetchFarmerRecsCount(authToken);
+        }}
       />
 
       {/* Offline Alert Indicator */}

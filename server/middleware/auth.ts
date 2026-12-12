@@ -137,3 +137,41 @@ export const requireAdmin = async (
   }
 };
 
+/**
+ * Expert or Admin role guard middleware
+ * Used for recommendations (connecting to Agriculture Monitoring system)
+ */
+export const requireExpertOrAdmin = async (
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): Promise<void> => {
+  try {
+    if (!req.user || !req.user.id) {
+      res.status(401).json({
+        success: false,
+        message: 'دسترسی غیرمجاز: لطفاً ابتدا وارد حساب کاربری شوید',
+      });
+      return;
+    }
+
+    const dbUser = await User.findByPk(req.user.id);
+    if (!dbUser || (dbUser.role !== 'expert' && dbUser.role !== 'admin')) {
+      res.status(403).json({
+        success: false,
+        message: 'دسترسی ممنوع (403 Forbidden): این بخش منحصراً در اختیار کارشناسان کشاورزی، گیاه‌پزشکان یا مدیر سامانه می‌باشد.',
+      });
+      return;
+    }
+
+    req.user = dbUser.toJSON() as UserAttributes;
+    next();
+  } catch (error: any) {
+    res.status(500).json({
+      success: false,
+      message: 'خطا در بررسی سطح دسترسی کارشناس در پایگاه داده',
+      ...devError(error),
+    });
+  }
+};
+

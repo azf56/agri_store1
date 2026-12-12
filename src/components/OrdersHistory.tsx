@@ -118,6 +118,51 @@ export const OrdersHistory: React.FC<OrdersHistoryProps> = ({
     }
   };
 
+  const getPaymentBadge = (status?: string, method?: string) => {
+    switch (status) {
+      case 'paid':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#E8F0EC] text-[#2D4F3E] border border-[#D2E3D8]">
+            <CheckCircle2 className="w-3 h-3 text-[#2D4F3E]" />
+            پرداخت‌شده {method === 'card_to_card' ? '(کارت به کارت)' : method === 'cash_on_delivery' ? '(در محل)' : '(آنلاین)'}
+          </span>
+        );
+      case 'failed':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FEF2F2] text-[#991B1B] border border-[#FECACA]">
+            <AlertCircle className="w-3 h-3 text-[#DC2626]" />
+            پرداخت ناموفق
+          </span>
+        );
+      case 'refunded':
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#F3E8FF] text-[#6B21A8] border border-[#E9D5FF]">
+            مسترد شده
+          </span>
+        );
+      case 'unpaid':
+      default:
+        return (
+          <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]">
+            <Clock className="w-3 h-3 text-[#D97706]" />
+            {method === 'card_to_card' ? 'در انتظار واریز کارت' : method === 'cash_on_delivery' ? 'تسویه هنگام تحویل' : 'در انتظار پرداخت آنلاین'}
+          </span>
+        );
+    }
+  };
+
+  const getShippingBadge = (method?: string) => {
+    switch (method) {
+      case 'post':
+        return 'پست پیشتاز (۴۵،۰۰۰ ت)';
+      case 'courier':
+        return 'پیک اختصاصی (۸۰،۰۰۰ ت)';
+      case 'freight':
+      default:
+        return 'باربری بین‌شهری (پس‌کرایه)';
+    }
+  };
+
   // If user is not logged in
   if (!authToken || !currentUser) {
     return (
@@ -234,6 +279,10 @@ export const OrdersHistory: React.FC<OrdersHistoryProps> = ({
 
                     {/* Status with Color Badge */}
                     <div>{getStatusBadge(order.status)}</div>
+                    <div>{getPaymentBadge(order.payment_status, order.payment_method)}</div>
+                    <span className="text-[11px] px-2 py-0.5 rounded-lg bg-[#F4F1EA] text-[#6B685E] border border-[#DCD7CB]">
+                      ارسال: {getShippingBadge(order.shipping_method)}
+                    </span>
                   </div>
 
                   <div className="flex items-center justify-between lg:justify-end gap-5 w-full lg:w-auto">

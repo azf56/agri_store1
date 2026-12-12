@@ -14,6 +14,13 @@ import cartRouter from './server/routes/cart.js';
 import ordersRouter from './server/routes/orders.js';
 import adminRouter from './server/routes/admin.js';
 import systemRouter from './server/routes/system.js';
+import paymentRouter from './server/routes/payment.js';
+import recommendationRouter from './server/routes/recommendation.js';
+import couponRouter from './server/routes/coupon.js';
+import wishlistRouter from './server/routes/wishlist.js';
+import agriManageRouter from './server/routes/agriManage.js';
+import { getStoreProducts } from './server/controllers/agriManageController.js';
+
 import { testConnection } from './server/config/database.js';
 import { syncDatabase } from './server/scripts/syncDb.js';
 import { seedDatabase } from './server/scripts/seed.js';
@@ -135,6 +142,13 @@ async function startServer() {
   app.use('/api/v1/orders', ordersRouter);
   app.use('/api/v1/admin', adminRouter);
   app.use('/api/v1/system', systemRouter);
+  app.use('/api/v1/payment', paymentRouter);
+  app.use('/api/v1/recommendations', recommendationRouter);
+  app.use('/api/v1/coupons', couponRouter);
+  app.use('/api/v1/wishlist', wishlistRouter);
+  app.use('/api/v1/experts/farmers', recommendationRouter);
+  app.use('/api/v1/agrimanage', agriManageRouter);
+  app.get('/api/v1/store/products', getStoreProducts);
 
   // Default routes for backward compatibility
   app.use('/api/auth', authRouter);
@@ -144,6 +158,13 @@ async function startServer() {
   app.use('/api/orders', ordersRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/system', systemRouter);
+  app.use('/api/payment', paymentRouter);
+  app.use('/api/recommendations', recommendationRouter);
+  app.use('/api/coupons', couponRouter);
+  app.use('/api/wishlist', wishlistRouter);
+  app.use('/api/agrimanage', agriManageRouter);
+  app.get('/api/store/products', getStoreProducts);
+
 
   // Health check endpoint
   app.get(['/api/health', '/api/v1/health'], (req, res) => {

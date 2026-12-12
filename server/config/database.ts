@@ -36,12 +36,14 @@ let sequelize: Sequelize;
  * Primary: MySQL with Connection Pooling (for cPanel / Cloud MySQL / VPS)
  * Standard Local: SQLite file-based database for immediate standalone local development and sandbox execution.
  */
+const enableSqlLogging = !isProduction && process.env.SQL_LOGGING === 'true';
+
 if (dbDialect === 'mysql') {
   sequelize = new Sequelize(dbName, dbUser, dbPassword, {
     host: dbHost,
     port: dbPort,
     dialect: 'mysql',
-    logging: isProduction ? false : (msg) => console.log(`[SQL]: ${msg}`),
+    logging: enableSqlLogging ? (msg) => console.log(`[SQL]: ${msg}`) : false,
     pool: {
       max: 10,
       min: 0,
@@ -66,7 +68,7 @@ if (dbDialect === 'mysql') {
   sequelize = new Sequelize({
     dialect: 'sqlite',
     storage: path.join(dataDir, 'agri_store.sqlite'),
-    logging: isProduction ? false : (msg) => console.log(`[SQLite]: ${msg}`),
+    logging: enableSqlLogging ? (msg) => console.log(`[SQLite]: ${msg}`) : false,
     define: {
       timestamps: true,
       underscored: true,

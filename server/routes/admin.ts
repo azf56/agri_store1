@@ -12,6 +12,10 @@ import {
   adminDeleteCategory,
   adminGetAllOrders,
   adminUpdateOrderStatus,
+  adminGetProductTierPrices,
+  adminAddProductTierPrice,
+  adminUpdateProductTierPrice,
+  adminDeleteProductTierPrice,
 } from '../controllers/adminController.js';
 
 const router = Router();
@@ -32,6 +36,11 @@ router.post('/products', uploadRateLimiter, adminProductUpload, adminCreateProdu
 router.put('/products/:id', uploadRateLimiter, adminProductUpload, adminUpdateProduct);
 router.delete('/products/:id', adminDeleteProduct);
 
+// Wholesale Tier Pricing per Product
+router.get('/products/:id/tier-prices', adminGetProductTierPrices);
+router.post('/products/:id/tier-prices', adminAddProductTierPrice);
+router.put('/tier-prices/:tierId', adminUpdateProductTierPrice);
+router.delete('/tier-prices/:tierId', adminDeleteProductTierPrice);
 
 // 3. Category Management
 router.post('/categories', adminCreateCategory);
@@ -41,5 +50,9 @@ router.delete('/categories/:id', adminDeleteCategory);
 // 4. Order Management
 router.get('/orders', adminGetAllOrders);
 router.put('/orders/:id/status', adminUpdateOrderStatus);
+
+// 5. Expert Recommendations List
+import { adminGetAllRecommendations } from '../controllers/recommendationController.js';
+router.get('/recommendations', adminGetAllRecommendations);
 
 export default router;

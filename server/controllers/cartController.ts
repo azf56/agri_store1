@@ -1,12 +1,12 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth.js';
-import { Cart, Product, Category } from '../models/index.js';
+import { Cart, Product, Category, ProductTierPrice } from '../models/index.js';
 import { toAbsoluteImageUrl } from '../utils/urlHelper.js';
 import { devError } from '../config/env.js';
 
-
 /**
- * Helper function to retrieve and calculate the full user cart directly from MySQL database.
+ * Helper function to retrieve and calculate the full user cart directly from MySQL database,
+ * incorporating wholesale tiered pricing discounts for agricultural volume purchases.
  */
 export async function getFullCartData(userId: number, req: AuthenticatedRequest) {
   const cartItems = await Cart.findAll({
@@ -21,6 +21,10 @@ export async function getFullCartData(userId: number, req: AuthenticatedRequest)
             as: 'category',
             attributes: ['id', 'name'],
           },
+          {
+            model: ProductTierPrice,
+            as: 'tier_prices',
+          },
         ],
       },
     ],
@@ -29,15 +33,26 @@ export async function getFullCartData(userId: number, req: AuthenticatedRequest)
 
   let totalPrice = 0;
   let totalQuantity = 0;
+  let totalSavings = 0;
 
   const formattedItems = cartItems.map((item) => {
     const product = item.product;
-    const unitPrice = product ? Number(product.price) : 0;
+    const basePrice = product ? Number(product.price) : 0;
     const quantity = item.quantity;
+
+    // Check tiered pricing for wholesale quantity
+    const tierPrices = ((product as any)?.tier_prices || []) as ProductTierPrice[];
+    const sortedTiers = [...tierPrices].sort((a, b) => b.min_quantity - a.min_quantity);
+    const activeTier = sortedTiers.find((t) => quantity >= t.min_quantity);
+
+    const unitPrice = activeTier ? Number(activeTier.unit_price) : basePrice;
+    const isTierDiscounted = activeTier ? unitPrice < basePrice : false;
+    const itemSavings = isTierDiscounted ? (basePrice - unitPrice) * quantity : 0;
     const lineTotal = unitPrice * quantity;
 
     totalPrice += lineTotal;
     totalQuantity += quantity;
+    totalSavings += itemSavings;
 
     return {
       id: item.id,
@@ -45,7 +60,11 @@ export async function getFullCartData(userId: number, req: AuthenticatedRequest)
       product_id: item.product_id,
       quantity: item.quantity,
       unit_price: unitPrice,
+      base_price: basePrice,
+      is_tier_discounted: isTierDiscounted,
+      tier_discount_label: activeTier?.discount_label || (isTierDiscounted ? `تخفیف عمده خرید بالای ${activeTier?.min_quantity} عدد` : null),
       line_total: lineTotal,
+      savings: itemSavings,
       created_at: item.created_at,
       updated_at: item.updated_at,
       product: product
@@ -62,6 +81,12 @@ export async function getFullCartData(userId: number, req: AuthenticatedRequest)
             required_permit_number: product.required_permit_number,
             image_url: toAbsoluteImageUrl(req, product.image_url),
             in_stock: product.stock >= item.quantity,
+            tier_prices: tierPrices.map((t) => ({
+              id: t.id,
+              min_quantity: t.min_quantity,
+              unit_price: Number(t.unit_price),
+              discount_label: t.discount_label,
+            })),
           }
         : null,
     };
@@ -73,11 +98,15 @@ export async function getFullCartData(userId: number, req: AuthenticatedRequest)
       total_items: formattedItems.length,
       total_quantity: totalQuantity,
       total_price: totalPrice,
+      total_savings: totalSavings,
+      has_wholesale_discount: totalSavings > 0,
       currency: 'تومان',
       total_price_formatted: `${totalPrice.toLocaleString('fa-IR')} تومان`,
+      total_savings_formatted: totalSavings > 0 ? `${totalSavings.toLocaleString('fa-IR')} تومان` : null,
     },
   };
 }
+
 
 /**
  * 1. GET /api/v1/cart

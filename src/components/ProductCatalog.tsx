@@ -15,7 +15,8 @@ import {
   ShoppingCart,
   Check,
   Eye,
-  Info
+  Info,
+  Heart
 } from 'lucide-react';
 import { Product, Category, ProductType, User } from '../types/api.js';
 import { resolveMediaUrl } from '../config/api.js';
@@ -30,6 +31,8 @@ interface ProductCatalogProps {
   onEditProduct: (product: Product) => void;
   onDeleteProduct: (id: number, name: string) => void;
   onAddToCart?: (productId: number, quantity: number) => Promise<void>;
+  wishlistProductIds?: number[];
+  onToggleWishlist?: (productId: number) => Promise<void>;
   selectedCategory: string;
   setSelectedCategory: (cat: string) => void;
   selectedType: string;
@@ -51,6 +54,8 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
   onEditProduct,
   onDeleteProduct,
   onAddToCart,
+  wishlistProductIds = [],
+  onToggleWishlist,
   selectedCategory,
   setSelectedCategory,
   selectedType,
@@ -257,6 +262,34 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                     </span>
                   </div>
 
+                  {/* Wishlist Heart Toggle */}
+                  {onToggleWishlist && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onToggleWishlist(product.id);
+                      }}
+                      className={`absolute top-2.5 left-2.5 p-1.5 rounded-xl backdrop-blur-md transition-all shadow-xs z-10 ${
+                        wishlistProductIds.includes(product.id)
+                          ? 'bg-white/95 text-rose-600'
+                          : 'bg-white/80 text-gray-600 hover:text-rose-600 hover:bg-white'
+                      }`}
+                      title={wishlistProductIds.includes(product.id) ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+                    >
+                      <Heart className={`w-3.5 h-3.5 ${wishlistProductIds.includes(product.id) ? 'fill-rose-500' : ''}`} />
+                    </button>
+                  )}
+
+                  {/* Wholesale Badge if available */}
+                  {product.tier_prices && product.tier_prices.length > 0 && (
+                    <div className={`absolute top-2.5 ${onToggleWishlist ? 'left-11' : 'left-2.5'}`}>
+                      <span className="px-2 py-0.5 rounded-lg text-[10px] font-bold bg-amber-500 text-white shadow-xs">
+                        تخفیف عمده
+                      </span>
+                    </div>
+                  )}
+
                   {/* Stock Status Pill */}
                   <div className="absolute bottom-2.5 right-2.5">
                     <span className={`px-2.5 py-0.5 rounded-lg text-[11px] font-bold backdrop-blur-md shadow-xs ${
@@ -327,14 +360,34 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
                 </div>
               </div>
 
-              {/* Price and Actions Footer */}
-              <div className="p-4 pt-0 space-y-2">
-                <div className="flex items-center justify-between bg-[#F9F8F6] p-2.5 rounded-2xl border border-[#F0EEE8]">
-                  <span className="text-xs text-[#8C887D]">قیمت:</span>
-                  <span className="text-sm font-extrabold text-[#2D4F3E]">
-                    {formatPrice(product.price)}
-                  </span>
-                </div>
+                {/* Price and Actions Footer */}
+                <div className="p-4 pt-0 space-y-2">
+                  <div className="bg-[#F9F8F6] p-2.5 rounded-2xl border border-[#F0EEE8] space-y-1">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-xs text-[#8C887D]">قیمت: </span>
+                        <span className="text-sm font-extrabold text-[#2D4F3E]">
+                          {formatPrice(product.price)}
+                        </span>
+                      </div>
+                      {product.tier_prices && product.tier_prices.length > 0 && (
+                        <span className="text-[10px] px-2 py-0.5 rounded-md bg-[#FEF3C7] text-[#92400E] border border-[#FDE68A] font-bold">
+                          قیمت عمده
+                        </span>
+                      )}
+                    </div>
+                    {product.tier_prices && product.tier_prices.length > 0 && (() => {
+                      const lowest = [...product.tier_prices].sort((a, b) => Number(a.unit_price) - Number(b.unit_price))[0];
+                      return (
+                        <div className="flex items-center justify-between pt-1 border-t border-[#EBE7DE] text-[11px]">
+                          <span className="text-amber-800 font-medium">از {lowest.min_quantity} عدد:</span>
+                          <span className="font-mono font-bold text-emerald-700">
+                            {Number(lowest.unit_price).toLocaleString('fa-IR')} تومان
+                          </span>
+                        </div>
+                      );
+                    })()}
+                  </div>
 
                 {/* Add to Cart Button */}
                 <button
@@ -400,6 +453,8 @@ export const ProductCatalog: React.FC<ProductCatalogProps> = ({
           product={selectedProductDetails}
           onClose={() => setSelectedProductDetails(null)}
           onAddToCart={onAddToCart}
+          isWishlisted={wishlistProductIds.includes(selectedProductDetails.id)}
+          onToggleWishlist={onToggleWishlist}
         />
       )}
 

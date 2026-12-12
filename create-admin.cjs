@@ -246,7 +246,8 @@ User.init(
     },
     password_hash: {
       type: import_sequelize2.DataTypes.STRING(255),
-      allowNull: false
+      allowNull: true,
+      comment: "\u0647\u0634 \u06A9\u0644\u0645\u0647 \u0639\u0628\u0648\u0631 (\u0628\u0631\u0627\u06CC \u06A9\u0627\u0631\u0628\u0631\u0627\u0646 \u062B\u0628\u062A\u200C\u0646\u0627\u0645\u06CC \u0628\u0627 OTP \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u062E\u0627\u0644\u06CC \u0628\u0627\u0634\u062F)"
     },
     full_name: {
       type: import_sequelize2.DataTypes.STRING(150),
@@ -257,8 +258,22 @@ User.init(
       allowNull: true,
       comment: "\u0645\u0648\u0642\u0639\u06CC\u062A \u06CC\u0627 \u0627\u0633\u062A\u0627\u0646/\u0634\u0647\u0631 \u0645\u0632\u0631\u0639\u0647 \u06A9\u0634\u0627\u0648\u0631\u0632"
     },
+    land_area: {
+      type: import_sequelize2.DataTypes.DECIMAL(10, 2),
+      allowNull: true,
+      comment: "\u0645\u0633\u0627\u062D\u062A \u0632\u0645\u06CC\u0646 \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC \u0628\u0631 \u062D\u0633\u0628 \u0647\u06A9\u062A\u0627\u0631",
+      get() {
+        const val = this.getDataValue("land_area");
+        return val ? Number(val) : null;
+      }
+    },
+    main_crop: {
+      type: import_sequelize2.DataTypes.STRING(150),
+      allowNull: true,
+      comment: "\u0646\u0648\u0639 \u06A9\u0634\u062A \u0627\u0635\u0644\u06CC (\u06AF\u0646\u062F\u0645\u060C \u062C\u0648\u060C \u067E\u0633\u062A\u0647\u060C \u0632\u0639\u0641\u0631\u0627\u0646\u060C \u0645\u0631\u06A9\u0628\u0627\u062A \u0648 ...)"
+    },
     role: {
-      type: import_sequelize2.DataTypes.ENUM("customer", "admin"),
+      type: import_sequelize2.DataTypes.ENUM("customer", "admin", "expert"),
       allowNull: false,
       defaultValue: "customer"
     }
@@ -305,6 +320,31 @@ Order.init(
       allowNull: false,
       defaultValue: "pending"
     },
+    payment_status: {
+      type: import_sequelize2.DataTypes.ENUM("unpaid", "paid", "failed", "refunded"),
+      allowNull: false,
+      defaultValue: "unpaid"
+    },
+    payment_method: {
+      type: import_sequelize2.DataTypes.ENUM("online", "cash_on_delivery", "card_to_card"),
+      allowNull: false,
+      defaultValue: "online"
+    },
+    shipping_method: {
+      type: import_sequelize2.DataTypes.ENUM("courier", "freight", "post"),
+      allowNull: false,
+      defaultValue: "freight",
+      comment: "courier=\u067E\u06CC\u06A9 \u0645\u0648\u062A\u0648\u0631\u06CC/\u0648\u0627\u0646\u062A, freight=\u0628\u0627\u0631\u0628\u0631\u06CC/\u062A\u06CC\u067E\u0627\u06A9\u0633 \u067E\u0633\u200C\u06A9\u0631\u0627\u06CC\u0647, post=\u067E\u0633\u062A \u067E\u06CC\u0634\u062A\u0627\u0632"
+    },
+    shipping_cost: {
+      type: import_sequelize2.DataTypes.DECIMAL(12, 0),
+      allowNull: false,
+      defaultValue: 0,
+      get() {
+        const val = this.getDataValue("shipping_cost");
+        return val ? Number(val) : 0;
+      }
+    },
     shipping_address: {
       type: import_sequelize2.DataTypes.TEXT,
       allowNull: true
@@ -313,6 +353,28 @@ Order.init(
       type: import_sequelize2.DataTypes.STRING(100),
       allowNull: true,
       unique: true
+    },
+    payment_ref_id: {
+      type: import_sequelize2.DataTypes.STRING(100),
+      allowNull: true,
+      comment: "\u0634\u0645\u0627\u0631\u0647 \u0645\u0631\u062C\u0639 \u062A\u0631\u0627\u06A9\u0646\u0634 \u0628\u0627\u0646\u06A9\u06CC \u0632\u0631\u06CC\u0646\u200C\u067E\u0627\u0644 \u06CC\u0627 \u0634\u0627\u067E\u0631\u06A9"
+    },
+    coupon_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: true
+    },
+    coupon_code: {
+      type: import_sequelize2.DataTypes.STRING(50),
+      allowNull: true
+    },
+    discount_amount: {
+      type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+      allowNull: false,
+      defaultValue: 0,
+      get() {
+        const val = this.getDataValue("discount_amount");
+        return val ? Number(val) : 0;
+      }
     }
   },
   {
@@ -435,6 +497,362 @@ Cart.init(
     ]
   }
 );
+var OtpVerification = class extends import_sequelize2.Model {
+};
+OtpVerification.init(
+  {
+    id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true
+    },
+    phone_number: {
+      type: import_sequelize2.DataTypes.STRING(20),
+      allowNull: false,
+      validate: {
+        notEmpty: true
+      }
+    },
+    code: {
+      type: import_sequelize2.DataTypes.STRING(10),
+      allowNull: false
+    },
+    expires_at: {
+      type: import_sequelize2.DataTypes.DATE,
+      allowNull: false
+    },
+    is_used: {
+      type: import_sequelize2.DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: false
+    },
+    attempts: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0
+    }
+  },
+  {
+    sequelize,
+    tableName: "otp_verifications",
+    timestamps: true,
+    underscored: true,
+    indexes: [
+      {
+        fields: ["phone_number"]
+      }
+    ]
+  }
+);
+var PaymentTransaction = class extends import_sequelize2.Model {
+};
+PaymentTransaction.init(
+  {
+    id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true
+    },
+    order_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "orders",
+        key: "id"
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE"
+    },
+    user_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "users",
+        key: "id"
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE"
+    },
+    amount: {
+      type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+      allowNull: false,
+      get() {
+        const val = this.getDataValue("amount");
+        return val ? Number(val) : 0;
+      }
+    },
+    gateway: {
+      type: import_sequelize2.DataTypes.STRING(50),
+      allowNull: false,
+      defaultValue: "zarinpal"
+    },
+    authority: {
+      type: import_sequelize2.DataTypes.STRING(100),
+      allowNull: false,
+      unique: true
+    },
+    status: {
+      type: import_sequelize2.DataTypes.ENUM("pending", "success", "failed"),
+      allowNull: false,
+      defaultValue: "pending"
+    },
+    ref_id: {
+      type: import_sequelize2.DataTypes.STRING(100),
+      allowNull: true
+    },
+    card_pan: {
+      type: import_sequelize2.DataTypes.STRING(50),
+      allowNull: true
+    }
+  },
+  {
+    sequelize,
+    tableName: "payment_transactions",
+    timestamps: true,
+    underscored: true
+  }
+);
+var ProductTierPrice = class extends import_sequelize2.Model {
+};
+ProductTierPrice.init(
+  {
+    id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true
+    },
+    product_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "products",
+        key: "id"
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE"
+    },
+    min_quantity: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      validate: {
+        min: 2
+      },
+      comment: "\u062D\u062F\u0627\u0642\u0644 \u062A\u0639\u062F\u0627\u062F \u062E\u0631\u06CC\u062F \u062C\u0647\u062A \u0628\u0647\u0631\u0647\u200C\u0645\u0646\u062F\u06CC \u0627\u0632 \u0646\u0631\u062E \u0639\u0645\u062F\u0647\u200C\u0641\u0631\u0648\u0634\u06CC"
+    },
+    unit_price: {
+      type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+      allowNull: false,
+      validate: {
+        min: 0
+      },
+      get() {
+        const val = this.getDataValue("unit_price");
+        return val ? Number(val) : 0;
+      },
+      comment: "\u0642\u06CC\u0645\u062A \u0647\u0631 \u0648\u0627\u062D\u062F \u062F\u0631 \u062E\u0631\u06CC\u062F \u0628\u0627\u0644\u0627\u06CC min_quantity \u0628\u0647 \u062A\u0648\u0645\u0627\u0646"
+    },
+    discount_label: {
+      type: import_sequelize2.DataTypes.STRING(150),
+      allowNull: true,
+      comment: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062E\u0641\u06CC\u0641 (\u0645\u062B\u0644\u0627\u064B: \u062A\u062E\u0641\u06CC\u0641 \u062E\u0631\u06CC\u062F \u0628\u0627\u0644\u0627\u06CC \u06F1\u06F0 \u06A9\u0627\u0631\u062A\u0646)"
+    }
+  },
+  {
+    sequelize,
+    tableName: "product_tier_prices",
+    timestamps: true,
+    underscored: true,
+    indexes: [
+      {
+        fields: ["product_id", "min_quantity"]
+      }
+    ]
+  }
+);
+var Recommendation = class extends import_sequelize2.Model {
+};
+Recommendation.init(
+  {
+    id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true
+    },
+    expert_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "users",
+        key: "id"
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE"
+    },
+    farmer_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "users",
+        key: "id"
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE"
+    },
+    product_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "products",
+        key: "id"
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE"
+    },
+    quantity: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 1,
+      validate: {
+        min: 1
+      }
+    },
+    note: {
+      type: import_sequelize2.DataTypes.TEXT,
+      allowNull: true,
+      comment: "\u062F\u0633\u062A\u0648\u0631\u0627\u0644\u0639\u0645\u0644\u060C \u062F\u0648\u0632 \u0645\u0635\u0631\u0641 \u0648 \u062A\u0648\u0635\u06CC\u0647\u200C\u0647\u0627\u06CC \u0641\u0646\u06CC \u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u06AF\u06CC\u0627\u0647\u200C\u067E\u0632\u0634\u06A9"
+    },
+    status: {
+      type: import_sequelize2.DataTypes.ENUM("pending", "accepted", "ordered", "rejected"),
+      allowNull: false,
+      defaultValue: "pending"
+    }
+  },
+  {
+    sequelize,
+    tableName: "recommendations",
+    timestamps: true,
+    underscored: true,
+    indexes: [
+      {
+        fields: ["farmer_id"]
+      },
+      {
+        fields: ["expert_id"]
+      }
+    ]
+  }
+);
+var Coupon = class extends import_sequelize2.Model {
+};
+Coupon.init(
+  {
+    id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true
+    },
+    code: {
+      type: import_sequelize2.DataTypes.STRING(50),
+      allowNull: false,
+      unique: true
+    },
+    discount_type: {
+      type: import_sequelize2.DataTypes.ENUM("percent", "fixed"),
+      allowNull: false,
+      defaultValue: "percent"
+    },
+    discount_value: {
+      type: import_sequelize2.DataTypes.DECIMAL(12, 0),
+      allowNull: false,
+      get() {
+        const val = this.getDataValue("discount_value");
+        return val ? Number(val) : 0;
+      }
+    },
+    min_order_amount: {
+      type: import_sequelize2.DataTypes.DECIMAL(12, 0),
+      allowNull: false,
+      defaultValue: 0,
+      get() {
+        const val = this.getDataValue("min_order_amount");
+        return val ? Number(val) : 0;
+      }
+    },
+    max_uses: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: true
+    },
+    used_count: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      defaultValue: 0
+    },
+    expires_at: {
+      type: import_sequelize2.DataTypes.DATE,
+      allowNull: true
+    },
+    is_active: {
+      type: import_sequelize2.DataTypes.BOOLEAN,
+      allowNull: false,
+      defaultValue: true
+    }
+  },
+  {
+    sequelize,
+    tableName: "coupons",
+    timestamps: true,
+    underscored: true,
+    indexes: [
+      {
+        unique: true,
+        fields: ["code"]
+      }
+    ]
+  }
+);
+var Wishlist = class extends import_sequelize2.Model {
+};
+Wishlist.init(
+  {
+    id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      autoIncrement: true,
+      primaryKey: true
+    },
+    user_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "users",
+        key: "id"
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE"
+    },
+    product_id: {
+      type: import_sequelize2.DataTypes.INTEGER,
+      allowNull: false,
+      references: {
+        model: "products",
+        key: "id"
+      },
+      onUpdate: "CASCADE",
+      onDelete: "CASCADE"
+    }
+  },
+  {
+    sequelize,
+    tableName: "wishlists",
+    timestamps: true,
+    underscored: true,
+    indexes: [
+      {
+        unique: true,
+        fields: ["user_id", "product_id"]
+      }
+    ]
+  }
+);
 Category.hasMany(Product, {
   foreignKey: "category_id",
   as: "products"
@@ -443,6 +861,15 @@ Product.belongsTo(Category, {
   foreignKey: "category_id",
   as: "category"
 });
+Product.hasMany(ProductTierPrice, {
+  foreignKey: "product_id",
+  as: "tier_prices",
+  onDelete: "CASCADE"
+});
+ProductTierPrice.belongsTo(Product, {
+  foreignKey: "product_id",
+  as: "product"
+});
 User.hasMany(Order, {
   foreignKey: "user_id",
   as: "orders"
@@ -450,6 +877,14 @@ User.hasMany(Order, {
 Order.belongsTo(User, {
   foreignKey: "user_id",
   as: "user"
+});
+Order.belongsTo(Coupon, {
+  foreignKey: "coupon_id",
+  as: "coupon"
+});
+Coupon.hasMany(Order, {
+  foreignKey: "coupon_id",
+  as: "orders"
 });
 Order.hasMany(OrderItem, {
   foreignKey: "order_id",
@@ -486,6 +921,62 @@ Product.hasMany(Cart, {
 Cart.belongsTo(Product, {
   foreignKey: "product_id",
   as: "product"
+});
+Order.hasMany(PaymentTransaction, {
+  foreignKey: "order_id",
+  as: "transactions"
+});
+PaymentTransaction.belongsTo(Order, {
+  foreignKey: "order_id",
+  as: "order"
+});
+User.hasMany(PaymentTransaction, {
+  foreignKey: "user_id",
+  as: "payments"
+});
+PaymentTransaction.belongsTo(User, {
+  foreignKey: "user_id",
+  as: "user"
+});
+Recommendation.belongsTo(User, {
+  foreignKey: "expert_id",
+  as: "expert"
+});
+Recommendation.belongsTo(User, {
+  foreignKey: "farmer_id",
+  as: "farmer"
+});
+Recommendation.belongsTo(Product, {
+  foreignKey: "product_id",
+  as: "product"
+});
+User.hasMany(Recommendation, {
+  foreignKey: "expert_id",
+  as: "expert_recommendations"
+});
+User.hasMany(Recommendation, {
+  foreignKey: "farmer_id",
+  as: "recommendations"
+});
+Product.hasMany(Recommendation, {
+  foreignKey: "product_id",
+  as: "recommendations"
+});
+Wishlist.belongsTo(User, {
+  foreignKey: "user_id",
+  as: "user"
+});
+Wishlist.belongsTo(Product, {
+  foreignKey: "product_id",
+  as: "product"
+});
+User.hasMany(Wishlist, {
+  foreignKey: "user_id",
+  as: "wishlist_items"
+});
+Product.hasMany(Wishlist, {
+  foreignKey: "product_id",
+  as: "wishlists"
 });
 
 // server/scripts/createAdmin.ts

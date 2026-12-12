@@ -8,8 +8,13 @@ import {
   User,
   ProductType,
   OrderStatus,
+  ProductTierPrice,
+  Recommendation,
+  Coupon,
 } from '../models/index.js';
 import { buildAbsoluteUploadUrl, isValidMediaUrl } from '../middleware/upload.js';
+import { SmsService } from '../services/smsService.js';
+import { AgriManageService } from '../services/agriManageService.js';
 import { devError } from '../config/env.js';
 
 
@@ -84,6 +89,11 @@ export const getDashboardStats = async (req: Request, res: Response): Promise<vo
       limit: 6,
     });
 
+    // Unpaid orders count & pending recommendations count
+    const unpaidOrdersCount = await Order.count({ where: { payment_status: 'unpaid' } });
+    const pendingRecommendationsCount = await Recommendation.count({ where: { status: 'pending' } }).catch(() => 0);
+    const activeCouponsCount = await Coupon.count({ where: { is_active: true } }).catch(() => 0);
+
     res.json({
       success: true,
       data: {
@@ -95,6 +105,9 @@ export const getDashboardStats = async (req: Request, res: Response): Promise<vo
         total_users: totalUsers,
         orders_by_status: ordersByStatus,
         low_stock_products: lowStockProducts,
+        unpaid_orders_count: unpaidOrdersCount,
+        pending_recommendations_count: pendingRecommendationsCount,
+        active_coupons_count: activeCouponsCount,
         calculated_at: new Date().toISOString(),
       },
     });
@@ -521,7 +534,7 @@ export const adminDeleteCategory = async (req: Request, res: Response): Promise<
 // =========================================================================
 export const adminGetAllOrders = async (req: Request, res: Response): Promise<void> => {
   try {
-    const { status, search, page = '1', limit = '15' } = req.query;
+    const { status, payment_status, search, page = '1', limit = '15' } = req.query;
 
     const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
     const limitNum = Math.min(100, Math.max(1, parseInt(limit as string, 10) || 15));
@@ -531,6 +544,10 @@ export const adminGetAllOrders = async (req: Request, res: Response): Promise<vo
 
     if (status && status !== 'all') {
       whereConditions.status = status;
+    }
+
+    if (payment_status && payment_status !== 'all') {
+      whereConditions.payment_status = payment_status;
     }
 
     if (search) {
@@ -621,6 +638,24 @@ export const adminUpdateOrderStatus = async (req: Request, res: Response): Promi
     order.status = status;
     await order.save();
 
+    // Trigger SMS notification to farmer upon confirmation or shipping
+    if ((status === 'confirmed' || status === 'shipped') && order.user?.phone_number) {
+      SmsService.sendOrderStatusNotification(
+        order.user.phone_number,
+        order.tracking_code || `ORD-${order.id}`,
+        status
+      ).catch((err) => {
+        console.error('⚠️ [SMS] Failed to send order status notification:', err.message);
+      });
+    }
+
+    // Trigger AgriManage Orchard Settlement Webhook upon order confirmation
+    if (status === 'confirmed' || status === 'processing' || status === 'shipped') {
+      AgriManageService.syncOrderToAgriManage(order.id).catch((syncErr) => {
+        console.error('⚠️ [AgriManage Webhook Sync Error in Admin]:', syncErr.message);
+      });
+    }
+
     res.json({
       success: true,
       message: `وضعیت سفارش ${order.tracking_code} با موفقیت از "${oldStatus}" به "${status}" تغییر یافت`,
@@ -641,3 +676,236 @@ export const adminUpdateOrderStatus = async (req: Request, res: Response): Promi
     });
   }
 };
+
+// =========================================================================
+// 5. PRODUCT TIER PRICING MANAGEMENT (WHOLESALE / VOLUME DISCOUNTS)
+// =========================================================================
+
+/**
+ * Get all wholesale tier prices for a specific product
+ * GET /api/v1/admin/products/:id/tier-prices
+ */
+export const adminGetProductTierPrices = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const product = await Product.findByPk(id);
+
+    if (!product) {
+      res.status(404).json({
+        success: false,
+        message: `محصول با شناسه ${id} یافت نشد`,
+      });
+      return;
+    }
+
+    const tierPrices = await ProductTierPrice.findAll({
+      where: { product_id: product.id },
+      order: [['min_quantity', 'ASC']],
+    });
+
+    res.json({
+      success: true,
+      product_id: product.id,
+      product_name: product.name,
+      base_price: product.price,
+      data: tierPrices,
+    });
+  } catch (error: any) {
+    console.error('Error in adminGetProductTierPrices:', error);
+    res.status(500).json({
+      success: false,
+      message: 'خطا در واکشی قیمت‌های پلکانی محصول',
+      ...devError(error),
+    });
+  }
+};
+
+/**
+ * Add a wholesale tier price for a product
+ * POST /api/v1/admin/products/:id/tier-prices
+ */
+export const adminAddProductTierPrice = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { min_quantity, unit_price, discount_label } = req.body;
+
+    const product = await Product.findByPk(id);
+    if (!product) {
+      res.status(404).json({
+        success: false,
+        message: `محصول با شناسه ${id} یافت نشد`,
+      });
+      return;
+    }
+
+    const minQty = parseInt(min_quantity, 10);
+    const price = parseFloat(unit_price);
+
+    if (isNaN(minQty) || minQty < 2) {
+      res.status(400).json({
+        success: false,
+        message: 'حداقل تعداد برای قیمت عمده باید عدد صحیح بزرگتر یا مساوی ۲ باشد',
+      });
+      return;
+    }
+
+    if (isNaN(price) || price <= 0) {
+      res.status(400).json({
+        success: false,
+        message: 'قیمت واحد عمده باید مقداری مثبت باشد',
+      });
+      return;
+    }
+
+    if (price >= Number(product.price)) {
+      res.status(400).json({
+        success: false,
+        message: `قیمت عمده (${price.toLocaleString('fa-IR')} تومان) باید کمتر از قیمت پایه خرده‌فروشی (${Number(product.price).toLocaleString('fa-IR')} تومان) باشد`,
+      });
+      return;
+    }
+
+    // Check if a tier price for this exact min_quantity already exists
+    let existingTier = await ProductTierPrice.findOne({
+      where: {
+        product_id: product.id,
+        min_quantity: minQty,
+      },
+    });
+
+    if (existingTier) {
+      await existingTier.update({
+        unit_price: price,
+        discount_label: discount_label?.trim() || null,
+      });
+      res.json({
+        success: true,
+        message: 'پله تخفیف عمده با موفقیت به‌روزرسانی شد',
+        data: existingTier,
+      });
+      return;
+    }
+
+    const newTier = await ProductTierPrice.create({
+      product_id: product.id,
+      min_quantity: minQty,
+      unit_price: price,
+      discount_label: discount_label?.trim() || null,
+    });
+
+    res.status(201).json({
+      success: true,
+      message: 'پله قیمت عمده با موفقیت اضافه شد',
+      data: newTier,
+    });
+  } catch (error: any) {
+    console.error('Error in adminAddProductTierPrice:', error);
+    res.status(500).json({
+      success: false,
+      message: 'خطا در ثبت پله قیمت عمده',
+      ...devError(error),
+    });
+  }
+};
+
+/**
+ * Update an existing wholesale tier price
+ * PUT /api/v1/admin/tier-prices/:tierId
+ */
+export const adminUpdateProductTierPrice = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { tierId } = req.params;
+    const { min_quantity, unit_price, discount_label } = req.body;
+
+    const tier = await ProductTierPrice.findByPk(tierId, {
+      include: [{ model: Product, as: 'product' }],
+    });
+
+    if (!tier) {
+      res.status(404).json({
+        success: false,
+        message: 'پله قیمت عمده یافت نشد',
+      });
+      return;
+    }
+
+    const updates: any = {};
+    if (min_quantity !== undefined) {
+      const minQty = parseInt(min_quantity, 10);
+      if (isNaN(minQty) || minQty < 2) {
+        res.status(400).json({
+          success: false,
+          message: 'حداقل تعداد باید عدد صحیح حداقل ۲ باشد',
+        });
+        return;
+      }
+      updates.min_quantity = minQty;
+    }
+
+    if (unit_price !== undefined) {
+      const price = parseFloat(unit_price);
+      if (isNaN(price) || price <= 0) {
+        res.status(400).json({
+          success: false,
+          message: 'قیمت واحد عمده باید مقداری مثبت باشد',
+        });
+        return;
+      }
+      updates.unit_price = price;
+    }
+
+    if (discount_label !== undefined) {
+      updates.discount_label = discount_label?.trim() || null;
+    }
+
+    await tier.update(updates);
+
+    res.json({
+      success: true,
+      message: 'پله قیمت عمده با موفقیت ویرایش شد',
+      data: tier,
+    });
+  } catch (error: any) {
+    console.error('Error in adminUpdateProductTierPrice:', error);
+    res.status(500).json({
+      success: false,
+      message: 'خطا در ویرایش پله قیمت عمده',
+      ...devError(error),
+    });
+  }
+};
+
+/**
+ * Delete a wholesale tier price
+ * DELETE /api/v1/admin/tier-prices/:tierId
+ */
+export const adminDeleteProductTierPrice = async (req: Request, res: Response): Promise<void> => {
+  try {
+    const { tierId } = req.params;
+    const tier = await ProductTierPrice.findByPk(tierId);
+
+    if (!tier) {
+      res.status(404).json({
+        success: false,
+        message: 'پله قیمت عمده یافت نشد',
+      });
+      return;
+    }
+
+    await tier.destroy();
+
+    res.json({
+      success: true,
+      message: 'پله قیمت عمده با موفقیت حذف گردید',
+      data: { id: Number(tierId) },
+    });
+  } catch (error: any) {
+    console.error('Error in adminDeleteProductTierPrice:', error);
+    res.status(500).json({
+      success: false,
+      message: 'خطا در حذف پله قیمت عمده',
+      ...devError(error),
+    });
+  }
+};
+

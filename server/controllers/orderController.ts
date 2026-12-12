@@ -1,6 +1,6 @@
 import { Response } from 'express';
 import { AuthenticatedRequest } from '../middleware/auth.js';
-import { sequelize, Order, OrderItem, Cart, Product, Category, User } from '../models/index.js';
+import { sequelize, Order, OrderItem, Cart, Product, Category, User, ProductTierPrice, Coupon } from '../models/index.js';
 import { toAbsoluteImageUrl } from '../utils/urlHelper.js';
 import { devError } from '../config/env.js';
 
@@ -18,7 +18,7 @@ function generateTrackingCode(): string {
  * 1. POST /api/v1/orders
  * Converts the current user's DB cart into an official order.
  * Strictly uses a Sequelize Transaction to guarantee ACID compliance & data integrity.
- * Reads actual product price from database (never trusts client price).
+ * Reads actual product price and tier discounts from database (never trusts client price).
  * Deducts stock from products and clears the user's DB cart.
  */
 export const createOrder = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
@@ -31,7 +31,25 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
     return;
   }
 
-  const { shipping_address: providedAddress } = req.body;
+  const {
+    shipping_address: providedAddress,
+    shipping_method: providedShippingMethod = 'freight',
+    payment_method: providedPaymentMethod = 'online',
+    coupon_code: providedCouponCode,
+  } = req.body;
+
+  const validShippingMethods = ['courier', 'freight', 'post'] as const;
+  const shippingMethod = validShippingMethods.includes(providedShippingMethod) ? providedShippingMethod : 'freight';
+
+  // Shipping cost in Tomans: post: 45,000 | courier: 80,000 | freight: 0 (پس‌کرایه)
+  let shippingCost = 0;
+  if (shippingMethod === 'post') shippingCost = 45000;
+  else if (shippingMethod === 'courier') shippingCost = 80000;
+  else shippingCost = 0; // freight / باربری
+
+  const validPaymentMethods = ['online', 'cash_on_delivery', 'card_to_card'] as const;
+  const paymentMethod = validPaymentMethods.includes(providedPaymentMethod) ? providedPaymentMethod : 'online';
+
   const shippingAddress =
     providedAddress && typeof providedAddress === 'string' && providedAddress.trim().length > 0
       ? providedAddress.trim()
@@ -57,7 +75,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
       return;
     }
 
-    let calculatedGrandTotal = 0;
+    let calculatedItemsTotal = 0;
     const itemsToCreate: Array<{
       product_id: number;
       quantity: number;
@@ -66,7 +84,7 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
       productInstance: Product;
     }> = [];
 
-    // 2. Validate every cart item against active status, stock and price in DB with row lock
+    // 2. Validate every cart item against active status, stock and price/tier pricing in DB with row lock
     for (const cartItem of cartItems) {
       const product = await Product.findByPk(cartItem.product_id, {
         transaction,
@@ -102,10 +120,21 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
         return;
       }
 
-      // Read real price strictly from DB (Immune to client-side manipulation)
-      const realUnitPrice = Number(product.price);
+      // Calculate wholesale tier price if applicable
+      const tierPrices = await ProductTierPrice.findAll({
+        where: { product_id: product.id },
+        order: [['min_quantity', 'DESC']],
+        transaction,
+      });
+
+      let realUnitPrice = Number(product.price);
+      const applicableTier = tierPrices.find((t) => cartItem.quantity >= t.min_quantity);
+      if (applicableTier) {
+        realUnitPrice = Number(applicableTier.unit_price);
+      }
+
       const lineTotal = realUnitPrice * cartItem.quantity;
-      calculatedGrandTotal += lineTotal;
+      calculatedItemsTotal += lineTotal;
 
       itemsToCreate.push({
         product_id: product.id,
@@ -115,6 +144,37 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
         productInstance: product,
       });
     }
+
+    // Process coupon if provided
+    let appliedCoupon: Coupon | null = null;
+    let discountAmount = 0;
+
+    if (providedCouponCode && typeof providedCouponCode === 'string' && providedCouponCode.trim()) {
+      const cleanCode = providedCouponCode.trim().toUpperCase();
+      const coupon = await Coupon.findOne({
+        where: { code: cleanCode },
+        transaction,
+        lock: transaction.LOCK.UPDATE,
+      });
+
+      if (coupon && coupon.is_active) {
+        const notExpired = !coupon.expires_at || new Date(coupon.expires_at) >= new Date();
+        const underLimit = coupon.max_uses === null || coupon.used_count < coupon.max_uses;
+        const meetsMinAmount = calculatedItemsTotal >= Number(coupon.min_order_amount);
+
+        if (notExpired && underLimit && meetsMinAmount) {
+          appliedCoupon = coupon;
+          if (coupon.discount_type === 'percent') {
+            discountAmount = Math.round((calculatedItemsTotal * Number(coupon.discount_value)) / 100);
+          } else {
+            discountAmount = Math.min(Number(coupon.discount_value), calculatedItemsTotal);
+          }
+          await coupon.increment('used_count', { by: 1, transaction });
+        }
+      }
+    }
+
+    const calculatedGrandTotal = Math.max(0, calculatedItemsTotal - discountAmount) + shippingCost;
 
     // 3. Create the master Order record in DB with retry on unique tracking_code collision
     let newOrder: Order | null = null;
@@ -130,8 +190,15 @@ export const createOrder = async (req: AuthenticatedRequest, res: Response): Pro
             user_id: userId,
             total_price: calculatedGrandTotal,
             status: 'pending',
+            payment_status: 'unpaid',
+            payment_method: paymentMethod,
+            shipping_method: shippingMethod,
+            shipping_cost: shippingCost,
             shipping_address: shippingAddress,
             tracking_code: trackingCode,
+            coupon_id: appliedCoupon ? appliedCoupon.id : null,
+            coupon_code: appliedCoupon ? appliedCoupon.code : null,
+            discount_amount: discountAmount,
           },
           { transaction }
         );

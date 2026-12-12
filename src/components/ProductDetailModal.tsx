@@ -11,7 +11,8 @@ import {
   ExternalLink,
   Package,
   Layers,
-  AlertCircle
+  AlertCircle,
+  Heart
 } from 'lucide-react';
 import { Product, ProductType } from '../types/api.js';
 import { resolveMediaUrl } from '../config/api.js';
@@ -20,12 +21,16 @@ interface ProductDetailModalProps {
   product: Product | null;
   onClose: () => void;
   onAddToCart?: (productId: number, quantity: number) => Promise<void>;
+  isWishlisted?: boolean;
+  onToggleWishlist?: (productId: number) => Promise<void>;
 }
 
 export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   product,
   onClose,
   onAddToCart,
+  isWishlisted = false,
+  onToggleWishlist,
 }) => {
   const [quantity, setQuantity] = useState(1);
   const [adding, setAdding] = useState(false);
@@ -73,6 +78,19 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
   const decrementQty = () => {
     if (quantity > 1) {
       setQuantity((prev) => prev - 1);
+    }
+  };
+
+  const sortedTiers = [...(product.tier_prices || [])].sort((a, b) => a.min_quantity - b.min_quantity);
+  const activeTier = sortedTiers.filter((t) => quantity >= t.min_quantity).pop() || null;
+  const effectiveUnitPrice = activeTier ? Number(activeTier.unit_price) : Number(product.price);
+  const effectiveTotalPrice = effectiveUnitPrice * quantity;
+  const regularTotalPrice = Number(product.price) * quantity;
+  const totalSavings = regularTotalPrice - effectiveTotalPrice;
+
+  const handleSelectTier = (minQty: number) => {
+    if (minQty <= product.stock) {
+      setQuantity(minQty);
     }
   };
 
@@ -151,12 +169,88 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               </div>
 
               {/* Price Banner */}
-              <div className="p-3.5 bg-[#F9F8F6] rounded-2xl border border-[#E5E1D8] flex items-center justify-between">
-                <span className="text-xs text-[#8C887D] font-medium">قیمت مصوب کشاورز:</span>
-                <span className="text-lg font-black text-[#2D4F3E]">
-                  {formatPrice(product.price)}
-                </span>
+              <div className="p-3.5 bg-[#F9F8F6] rounded-2xl border border-[#E5E1D8] space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <span className="text-xs text-[#8C887D] font-medium">قیمت مصوب تکی:</span>
+                  <span className={`text-base font-extrabold ${activeTier ? 'line-through text-[#8C887D]' : 'text-[#2D4F3E]'}`}>
+                    {formatPrice(product.price)}
+                  </span>
+                </div>
+
+                {activeTier && (
+                  <div className="flex items-center justify-between pt-1 border-t border-[#EBE7DE]">
+                    <span className="text-xs font-bold text-amber-700 flex items-center gap-1">
+                      <Layers className="w-3.5 h-3.5" />
+                      <span>قیمت عمده پله‌ای (فعال برای {quantity} عدد):</span>
+                    </span>
+                    <span className="text-lg font-black text-emerald-700">
+                      {formatPrice(effectiveUnitPrice)}
+                    </span>
+                  </div>
+                )}
               </div>
+
+              {/* Wholesale Pricing Tiers Schedule */}
+              {sortedTiers.length > 0 && (
+                <div className="p-3.5 rounded-2xl bg-gradient-to-br from-amber-50/70 to-orange-50/50 border border-amber-200/80 space-y-2.5">
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-extrabold text-amber-900 flex items-center gap-1.5">
+                      <Layers className="w-4 h-4 text-amber-600" />
+                      <span>تخفیف تیراژ و قیمت عمده‌فروشی</span>
+                    </span>
+                    <span className="text-[10px] text-amber-800 font-medium bg-amber-100/80 px-2 py-0.5 rounded-md">
+                      کلیک روی پله برای اعمال تعداد
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-1.5">
+                    {sortedTiers.map((tier) => {
+                      const isThisTierActive = activeTier?.id === tier.id;
+                      const discountPercent = Math.round(
+                        (1 - Number(tier.unit_price) / Number(product.price)) * 100
+                      );
+
+                      return (
+                        <div
+                          key={tier.id}
+                          onClick={() => handleSelectTier(tier.min_quantity)}
+                          className={`flex items-center justify-between p-2 rounded-xl text-xs cursor-pointer transition-all ${
+                            isThisTierActive
+                              ? 'bg-emerald-600 text-white font-bold shadow-xs'
+                              : 'bg-white/90 hover:bg-white text-slate-800 border border-amber-200/60'
+                          }`}
+                        >
+                          <div className="flex items-center gap-2">
+                            <span className={`px-2 py-0.5 rounded-md text-[10px] font-mono font-bold ${
+                              isThisTierActive ? 'bg-white/20 text-white' : 'bg-amber-100 text-amber-900'
+                            }`}>
+                              از {tier.min_quantity} عدد به بالا
+                            </span>
+                            {tier.discount_label && (
+                              <span className={`text-[11px] ${isThisTierActive ? 'text-emerald-100' : 'text-amber-800 font-medium'}`}>
+                                {tier.discount_label}
+                              </span>
+                            )}
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {discountPercent > 0 && (
+                              <span className={`text-[10px] px-1.5 py-0.5 rounded ${
+                                isThisTierActive ? 'bg-emerald-700 text-emerald-100' : 'bg-rose-50 text-rose-700 font-bold border border-rose-200'
+                              }`}>
+                                {discountPercent}٪ تخفیف
+                              </span>
+                            )}
+                            <span className="font-mono font-bold">
+                              {Number(tier.unit_price).toLocaleString('fa-IR')} تومان
+                            </span>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* Specs Grid */}
               <div className="grid grid-cols-1 gap-2 text-xs">
@@ -245,6 +339,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
 
           {/* Add to Cart Button */}
           <div className="flex items-center gap-2 w-full sm:w-auto">
+            {onToggleWishlist && (
+              <button
+                type="button"
+                onClick={() => onToggleWishlist(product.id)}
+                className={`p-3 rounded-xl border transition-colors flex items-center justify-center ${
+                  isWishlisted
+                    ? 'bg-rose-50 border-rose-300 text-rose-600'
+                    : 'bg-white border-[#DCD7CB] text-gray-500 hover:text-rose-600 hover:bg-rose-50/50'
+                }`}
+                title={isWishlisted ? 'حذف از علاقه‌مندی‌ها' : 'افزودن به علاقه‌مندی‌ها'}
+              >
+                <Heart className={`w-5 h-5 ${isWishlisted ? 'fill-rose-500' : ''}`} />
+              </button>
+            )}
+
             <button
               onClick={onClose}
               className="hidden sm:inline-flex px-4 py-3 rounded-xl border border-[#DCD7CB] bg-white text-xs font-semibold text-[#3C3A33] hover:bg-[#F4F1EA] transition-colors"
@@ -270,12 +379,21 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
               ) : (
                 <>
                   <ShoppingCart className="w-4 h-4" />
-                  <span>
-                    {adding
-                      ? 'در حال ذخیره در دیتابیس...'
-                      : product.stock > 0
-                      ? `افزودن به سبد خرید (${(product.price * quantity).toLocaleString('fa-IR')} تومان)`
-                      : 'ناموجود'}
+                  <span className="flex items-center gap-1.5">
+                    {adding ? (
+                      'در حال ذخیره در دیتابیس...'
+                    ) : product.stock > 0 ? (
+                      <>
+                        <span>افزودن به سبد خرید ({effectiveTotalPrice.toLocaleString('fa-IR')} تومان)</span>
+                        {totalSavings > 0 && (
+                          <span className="bg-emerald-800/80 text-emerald-100 text-[10px] px-1.5 py-0.5 rounded font-mono">
+                            {totalSavings.toLocaleString('fa-IR')} سود
+                          </span>
+                        )}
+                      </>
+                    ) : (
+                      'ناموجود'
+                    )}
                   </span>
                 </>
               )}

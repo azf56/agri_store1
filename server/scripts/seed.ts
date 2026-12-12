@@ -1,12 +1,12 @@
 import bcrypt from 'bcryptjs';
 import { sequelize, testConnection } from '../config/database.js';
 import { Category, Product, User } from '../models/index.js';
+import { syncDatabase } from './syncDb.js';
 
 export async function seedDatabase(): Promise<{ categoriesCount: number; productsCount: number }> {
   console.log('🌱 [DB Seed] Starting database seeding with realistic agricultural data...');
   
-  await testConnection();
-  await sequelize.sync({ alter: process.env.NODE_ENV !== 'production' });
+  await syncDatabase();
 
   // 1. Seed Categories
   const categoriesData = [
@@ -211,7 +211,55 @@ export async function seedDatabase(): Promise<{ categoriesCount: number; product
 
   console.log(`✅ Seeded ${insertedCount} new products (Total catalog size: ${productsData.length}).`);
 
-  // 3. Seed Default Admin & Customer Users (DEVELOPMENT / STAGING ONLY)
+  // 3. Seed Product Tier Prices (Wholesale Pricing)
+  const { ProductTierPrice } = await import('../models/index.js');
+  const allProducts = await Product.findAll();
+  const npkProduct = allProducts.find((p) => p.name.includes('NPK 20-20-20'));
+  if (npkProduct) {
+    await ProductTierPrice.findOrCreate({
+      where: { product_id: npkProduct.id, min_quantity: 5 },
+      defaults: {
+        product_id: npkProduct.id,
+        min_quantity: 5,
+        unit_price: 920000,
+        discount_label: 'تخفیف خرید ۵ کیسه به بالا (۶٪)',
+      },
+    });
+    await ProductTierPrice.findOrCreate({
+      where: { product_id: npkProduct.id, min_quantity: 10 },
+      defaults: {
+        product_id: npkProduct.id,
+        min_quantity: 10,
+        unit_price: 860000,
+        discount_label: 'قیمت عمده ۱۰ کیسه به بالا (۱۲٪)',
+      },
+    });
+  }
+
+  const humicProduct = allProducts.find((p) => p.name.includes('هیومیک اسید'));
+  if (humicProduct) {
+    await ProductTierPrice.findOrCreate({
+      where: { product_id: humicProduct.id, min_quantity: 10 },
+      defaults: {
+        product_id: humicProduct.id,
+        min_quantity: 10,
+        unit_price: 380000,
+        discount_label: 'تخفیف کارتنی ۱۰ عددی (۱۰٪)',
+      },
+    });
+    await ProductTierPrice.findOrCreate({
+      where: { product_id: humicProduct.id, min_quantity: 25 },
+      defaults: {
+        product_id: humicProduct.id,
+        min_quantity: 25,
+        unit_price: 350000,
+        discount_label: 'قیمت عمده پخش بالای ۲۵ عدد (۱۷٪)',
+      },
+    });
+  }
+  console.log('✅ Seeded sample wholesale tier prices.');
+
+  // 4. Seed Default Admin, Customer, and Expert Users (DEVELOPMENT / STAGING ONLY)
   if (process.env.NODE_ENV !== 'production') {
     const adminPasswordHash = await bcrypt.hash('admin123456', 10);
     await User.findOrCreate({
@@ -221,11 +269,13 @@ export async function seedDatabase(): Promise<{ categoriesCount: number; product
         password_hash: adminPasswordHash,
         full_name: 'مدیر ارشد سامانه نهاده‌های کشاورزی',
         farm_location: 'دفتر مرکزی تهران / استان البرز',
+        land_area: null,
+        main_crop: null,
         role: 'admin',
       },
     });
 
-    // Seed Default Customer User
+    // Seed Default Customer User (Farmer with land & crop profile)
     const customerPasswordHash = await bcrypt.hash('farmer123456', 10);
     await User.findOrCreate({
       where: { phone_number: '09359876543' },
@@ -234,11 +284,28 @@ export async function seedDatabase(): Promise<{ categoriesCount: number; product
         password_hash: customerPasswordHash,
         full_name: 'مهندس احمد کریمی (کشاورز نمونه پسته)',
         farm_location: 'استان کرمان، رفسنجان',
+        land_area: 18.5,
+        main_crop: 'باغ پسته اکبری و احمدآقایی',
         role: 'customer',
       },
     });
 
-    console.log('✅ [Dev] Admin and Customer sample users seeded successfully.');
+    // Seed Default Expert User (for Monitoring System integration)
+    const expertPasswordHash = await bcrypt.hash('expert123456', 10);
+    await User.findOrCreate({
+      where: { phone_number: '09190001122' },
+      defaults: {
+        phone_number: '09190001122',
+        password_hash: expertPasswordHash,
+        full_name: 'دکتر محمدرضا صادقی (کارشناس ارشد گیاه‌پزشکی و تغذیه باغات)',
+        farm_location: 'استان یزد و کرمان',
+        land_area: null,
+        main_crop: 'مشاور تخصصی باغات پسته و انار',
+        role: 'expert',
+      },
+    });
+
+    console.log('✅ [Dev] Admin, Customer, and Expert sample users seeded successfully.');
   } else {
     console.log('🛡️ [DB Seed] Production mode: Sample admin and customer creation skipped for security.');
     console.log('🛡️ To create an administrator in production, execute the create-admin script:');

@@ -4,6 +4,13 @@ var __getOwnPropDesc = Object.getOwnPropertyDescriptor;
 var __getOwnPropNames = Object.getOwnPropertyNames;
 var __getProtoOf = Object.getPrototypeOf;
 var __hasOwnProp = Object.prototype.hasOwnProperty;
+var __esm = (fn, res) => function __init() {
+  return fn && (res = (0, fn[__getOwnPropNames(fn)[0]])(fn = 0)), res;
+};
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
 var __copyProps = (to, from, except, desc) => {
   if (from && typeof from === "object" || typeof from === "function") {
     for (let key of __getOwnPropNames(from))
@@ -21,8 +28,997 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
+// server/config/database.ts
+async function testConnection() {
+  try {
+    await sequelize.authenticate();
+    const dialectName = sequelize.getDialect();
+    console.log(`\u2705 [Database] Successfully connected to ${dialectName.toUpperCase()} database.`);
+    return { success: true, dialect: dialectName, message: `Connected to ${dialectName.toUpperCase()}` };
+  } catch (error) {
+    console.error(`\u26A0\uFE0F [Database] Connection error on ${dbDialect}:`, error.message);
+    return { success: false, dialect: dbDialect, message: error.message };
+  }
+}
+var import_sequelize, import_dotenv2, import_path, import_fs, isProduction, dbHost, dbPort, dbName, dbUser, dbPassword, isMysqlConfigured, dbDialect, dataDir, sequelize;
+var init_database = __esm({
+  "server/config/database.ts"() {
+    import_sequelize = require("sequelize");
+    import_dotenv2 = __toESM(require("dotenv"), 1);
+    import_path = __toESM(require("path"), 1);
+    import_fs = __toESM(require("fs"), 1);
+    import_dotenv2.default.config();
+    isProduction = process.env.NODE_ENV === "production";
+    dbHost = process.env.DB_HOST || "localhost";
+    dbPort = parseInt(process.env.DB_PORT || "3306", 10);
+    dbName = process.env.DB_NAME || "agri_store_db";
+    dbUser = process.env.DB_USER || "root";
+    dbPassword = process.env.DB_PASSWORD || "";
+    isMysqlConfigured = process.env.DB_DIALECT === "mysql" && (process.env.FORCE_MYSQL === "true" || process.env.DB_HOST && process.env.DB_HOST !== "localhost" && process.env.DB_HOST !== "127.0.0.1" || isProduction && process.env.DB_PASSWORD !== void 0);
+    dbDialect = isMysqlConfigured ? "mysql" : process.env.DB_DIALECT || "sqlite";
+    dataDir = import_path.default.join(process.cwd(), "data");
+    if (!import_fs.default.existsSync(dataDir)) {
+      import_fs.default.mkdirSync(dataDir, { recursive: true });
+    }
+    if (dbDialect === "mysql") {
+      sequelize = new import_sequelize.Sequelize(dbName, dbUser, dbPassword, {
+        host: dbHost,
+        port: dbPort,
+        dialect: "mysql",
+        logging: isProduction ? false : (msg) => console.log(`[SQL]: ${msg}`),
+        pool: {
+          max: 10,
+          min: 0,
+          acquire: 3e4,
+          idle: 1e4
+        },
+        timezone: "+03:30",
+        // Iran Standard Time
+        dialectOptions: {
+          charset: "utf8mb4",
+          dateStrings: true,
+          typeCast: true
+        },
+        define: {
+          timestamps: true,
+          underscored: true,
+          charset: "utf8mb4",
+          collate: "utf8mb4_unicode_ci"
+        }
+      });
+    } else {
+      sequelize = new import_sequelize.Sequelize({
+        dialect: "sqlite",
+        storage: import_path.default.join(dataDir, "agri_store.sqlite"),
+        logging: isProduction ? false : (msg) => console.log(`[SQLite]: ${msg}`),
+        define: {
+          timestamps: true,
+          underscored: true
+        }
+      });
+    }
+  }
+});
+
+// server/models/index.ts
+var models_exports = {};
+__export(models_exports, {
+  Cart: () => Cart,
+  CartItem: () => CartItem,
+  Category: () => Category,
+  Coupon: () => Coupon,
+  Order: () => Order,
+  OrderItem: () => OrderItem,
+  OtpVerification: () => OtpVerification,
+  PaymentTransaction: () => PaymentTransaction,
+  Product: () => Product,
+  ProductTierPrice: () => ProductTierPrice,
+  Recommendation: () => Recommendation,
+  User: () => User,
+  Wishlist: () => Wishlist,
+  default: () => models_default,
+  sequelize: () => sequelize
+});
+var import_sequelize2, Category, Product, User, Order, OrderItem, Cart, OtpVerification, PaymentTransaction, ProductTierPrice, Recommendation, Coupon, Wishlist, CartItem, models_default;
+var init_models = __esm({
+  "server/models/index.ts"() {
+    import_sequelize2 = require("sequelize");
+    init_database();
+    Category = class extends import_sequelize2.Model {
+    };
+    Category.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        name: {
+          type: import_sequelize2.DataTypes.STRING(150),
+          allowNull: false,
+          unique: true,
+          validate: {
+            notEmpty: true
+          }
+        },
+        description: {
+          type: import_sequelize2.DataTypes.TEXT,
+          allowNull: true
+        }
+      },
+      {
+        sequelize,
+        tableName: "categories",
+        timestamps: true,
+        underscored: true
+      }
+    );
+    Product = class extends import_sequelize2.Model {
+    };
+    Product.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        name: {
+          type: import_sequelize2.DataTypes.STRING(255),
+          allowNull: false,
+          validate: {
+            notEmpty: true
+          }
+        },
+        description: {
+          type: import_sequelize2.DataTypes.TEXT,
+          allowNull: true
+        },
+        price: {
+          type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+          // Prices in Iranian Tomans
+          allowNull: false,
+          validate: {
+            min: 0
+          },
+          get() {
+            const rawValue = this.getDataValue("price");
+            return rawValue ? Number(rawValue) : 0;
+          }
+        },
+        stock: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          defaultValue: 0,
+          validate: {
+            min: 0
+          }
+        },
+        category_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "categories",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "RESTRICT"
+        },
+        image_url: {
+          type: import_sequelize2.DataTypes.STRING(500),
+          allowNull: true
+        },
+        product_type: {
+          type: import_sequelize2.DataTypes.ENUM("\u06A9\u0648\u062F", "\u0633\u0645", "\u0628\u0630\u0631"),
+          allowNull: false,
+          validate: {
+            isIn: [["\u06A9\u0648\u062F", "\u0633\u0645", "\u0628\u0630\u0631"]]
+          }
+        },
+        required_permit_number: {
+          type: import_sequelize2.DataTypes.STRING(100),
+          allowNull: true,
+          comment: "\u0634\u0645\u0627\u0631\u0647 \u0645\u062C\u0648\u0632 \u0633\u0627\u0632\u0645\u0627\u0646 \u062D\u0641\u0638 \u0646\u0628\u0627\u062A\u0627\u062A \u06CC\u0627 \u0645\u0648\u0633\u0633\u0647 \u062A\u062D\u0642\u06CC\u0642\u0627\u062A \u062E\u0627\u06A9 \u0648 \u0622\u0628"
+        },
+        msds_file_url: {
+          type: import_sequelize2.DataTypes.STRING(500),
+          allowNull: true,
+          comment: "\u0622\u062F\u0631\u0633 \u0641\u0627\u06CC\u0644 \u0628\u0631\u06AF\u0647 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u06CC\u0645\u0646\u06CC \u0645\u0648\u0627\u062F \u0634\u06CC\u0645\u06CC\u0627\u06CC\u06CC MSDS"
+        },
+        brand: {
+          type: import_sequelize2.DataTypes.STRING(120),
+          allowNull: true
+        },
+        package_size: {
+          type: import_sequelize2.DataTypes.STRING(100),
+          allowNull: true
+        },
+        is_active: {
+          type: import_sequelize2.DataTypes.BOOLEAN,
+          allowNull: false,
+          defaultValue: true,
+          comment: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0627\u0644/\u063A\u06CC\u0631\u0641\u0639\u0627\u0644 \u0628\u0648\u062F\u0646 \u0645\u062D\u0635\u0648\u0644 \u062F\u0631 \u06A9\u0627\u062A\u0627\u0644\u0648\u06AF"
+        }
+      },
+      {
+        sequelize,
+        tableName: "products",
+        timestamps: true,
+        underscored: true
+      }
+    );
+    User = class extends import_sequelize2.Model {
+    };
+    User.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        phone_number: {
+          type: import_sequelize2.DataTypes.STRING(20),
+          allowNull: false,
+          unique: true,
+          validate: {
+            notEmpty: true
+          }
+        },
+        password_hash: {
+          type: import_sequelize2.DataTypes.STRING(255),
+          allowNull: true,
+          comment: "\u0647\u0634 \u06A9\u0644\u0645\u0647 \u0639\u0628\u0648\u0631 (\u0628\u0631\u0627\u06CC \u06A9\u0627\u0631\u0628\u0631\u0627\u0646 \u062B\u0628\u062A\u200C\u0646\u0627\u0645\u06CC \u0628\u0627 OTP \u0645\u06CC\u200C\u062A\u0648\u0627\u0646\u062F \u062E\u0627\u0644\u06CC \u0628\u0627\u0634\u062F)"
+        },
+        full_name: {
+          type: import_sequelize2.DataTypes.STRING(150),
+          allowNull: false
+        },
+        farm_location: {
+          type: import_sequelize2.DataTypes.STRING(255),
+          allowNull: true,
+          comment: "\u0645\u0648\u0642\u0639\u06CC\u062A \u06CC\u0627 \u0627\u0633\u062A\u0627\u0646/\u0634\u0647\u0631 \u0645\u0632\u0631\u0639\u0647 \u06A9\u0634\u0627\u0648\u0631\u0632"
+        },
+        land_area: {
+          type: import_sequelize2.DataTypes.DECIMAL(10, 2),
+          allowNull: true,
+          comment: "\u0645\u0633\u0627\u062D\u062A \u0632\u0645\u06CC\u0646 \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC \u0628\u0631 \u062D\u0633\u0628 \u0647\u06A9\u062A\u0627\u0631",
+          get() {
+            const val = this.getDataValue("land_area");
+            return val ? Number(val) : null;
+          }
+        },
+        main_crop: {
+          type: import_sequelize2.DataTypes.STRING(150),
+          allowNull: true,
+          comment: "\u0646\u0648\u0639 \u06A9\u0634\u062A \u0627\u0635\u0644\u06CC (\u06AF\u0646\u062F\u0645\u060C \u062C\u0648\u060C \u067E\u0633\u062A\u0647\u060C \u0632\u0639\u0641\u0631\u0627\u0646\u060C \u0645\u0631\u06A9\u0628\u0627\u062A \u0648 ...)"
+        },
+        role: {
+          type: import_sequelize2.DataTypes.ENUM("customer", "admin", "expert"),
+          allowNull: false,
+          defaultValue: "customer"
+        }
+      },
+      {
+        sequelize,
+        tableName: "users",
+        timestamps: true,
+        underscored: true
+      }
+    );
+    Order = class extends import_sequelize2.Model {
+    };
+    Order.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        user_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "users",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "RESTRICT"
+        },
+        total_price: {
+          type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+          allowNull: false,
+          validate: {
+            min: 0
+          },
+          get() {
+            const val = this.getDataValue("total_price");
+            return val ? Number(val) : 0;
+          }
+        },
+        status: {
+          type: import_sequelize2.DataTypes.ENUM("pending", "confirmed", "processing", "shipped", "delivered", "cancelled"),
+          allowNull: false,
+          defaultValue: "pending"
+        },
+        payment_status: {
+          type: import_sequelize2.DataTypes.ENUM("unpaid", "paid", "failed", "refunded"),
+          allowNull: false,
+          defaultValue: "unpaid"
+        },
+        payment_method: {
+          type: import_sequelize2.DataTypes.ENUM("online", "cash_on_delivery", "card_to_card"),
+          allowNull: false,
+          defaultValue: "online"
+        },
+        shipping_method: {
+          type: import_sequelize2.DataTypes.ENUM("courier", "freight", "post"),
+          allowNull: false,
+          defaultValue: "freight",
+          comment: "courier=\u067E\u06CC\u06A9 \u0645\u0648\u062A\u0648\u0631\u06CC/\u0648\u0627\u0646\u062A, freight=\u0628\u0627\u0631\u0628\u0631\u06CC/\u062A\u06CC\u067E\u0627\u06A9\u0633 \u067E\u0633\u200C\u06A9\u0631\u0627\u06CC\u0647, post=\u067E\u0633\u062A \u067E\u06CC\u0634\u062A\u0627\u0632"
+        },
+        shipping_cost: {
+          type: import_sequelize2.DataTypes.DECIMAL(12, 0),
+          allowNull: false,
+          defaultValue: 0,
+          get() {
+            const val = this.getDataValue("shipping_cost");
+            return val ? Number(val) : 0;
+          }
+        },
+        shipping_address: {
+          type: import_sequelize2.DataTypes.TEXT,
+          allowNull: true
+        },
+        tracking_code: {
+          type: import_sequelize2.DataTypes.STRING(100),
+          allowNull: true,
+          unique: true
+        },
+        payment_ref_id: {
+          type: import_sequelize2.DataTypes.STRING(100),
+          allowNull: true,
+          comment: "\u0634\u0645\u0627\u0631\u0647 \u0645\u0631\u062C\u0639 \u062A\u0631\u0627\u06A9\u0646\u0634 \u0628\u0627\u0646\u06A9\u06CC \u0632\u0631\u06CC\u0646\u200C\u067E\u0627\u0644 \u06CC\u0627 \u0634\u0627\u067E\u0631\u06A9"
+        },
+        coupon_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: true
+        },
+        coupon_code: {
+          type: import_sequelize2.DataTypes.STRING(50),
+          allowNull: true
+        },
+        discount_amount: {
+          type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+          allowNull: false,
+          defaultValue: 0,
+          get() {
+            const val = this.getDataValue("discount_amount");
+            return val ? Number(val) : 0;
+          }
+        }
+      },
+      {
+        sequelize,
+        tableName: "orders",
+        timestamps: true,
+        underscored: true,
+        indexes: [
+          {
+            unique: true,
+            fields: ["tracking_code"]
+          }
+        ]
+      }
+    );
+    OrderItem = class extends import_sequelize2.Model {
+    };
+    OrderItem.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        order_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "orders",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        product_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "products",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "RESTRICT"
+        },
+        quantity: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          defaultValue: 1,
+          validate: {
+            min: 1
+          }
+        },
+        unit_price: {
+          type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+          allowNull: false,
+          validate: {
+            min: 0
+          },
+          get() {
+            const val = this.getDataValue("unit_price");
+            return val ? Number(val) : 0;
+          }
+        }
+      },
+      {
+        sequelize,
+        tableName: "order_items",
+        timestamps: true,
+        underscored: true
+      }
+    );
+    Cart = class extends import_sequelize2.Model {
+    };
+    Cart.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        user_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "users",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        product_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "products",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        quantity: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          defaultValue: 1,
+          validate: {
+            min: 1
+          }
+        }
+      },
+      {
+        sequelize,
+        tableName: "carts",
+        timestamps: true,
+        underscored: true,
+        indexes: [
+          {
+            unique: true,
+            fields: ["user_id", "product_id"]
+          }
+        ]
+      }
+    );
+    OtpVerification = class extends import_sequelize2.Model {
+    };
+    OtpVerification.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        phone_number: {
+          type: import_sequelize2.DataTypes.STRING(20),
+          allowNull: false,
+          validate: {
+            notEmpty: true
+          }
+        },
+        code: {
+          type: import_sequelize2.DataTypes.STRING(10),
+          allowNull: false
+        },
+        expires_at: {
+          type: import_sequelize2.DataTypes.DATE,
+          allowNull: false
+        },
+        is_used: {
+          type: import_sequelize2.DataTypes.BOOLEAN,
+          allowNull: false,
+          defaultValue: false
+        },
+        attempts: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          defaultValue: 0
+        }
+      },
+      {
+        sequelize,
+        tableName: "otp_verifications",
+        timestamps: true,
+        underscored: true,
+        indexes: [
+          {
+            fields: ["phone_number"]
+          }
+        ]
+      }
+    );
+    PaymentTransaction = class extends import_sequelize2.Model {
+    };
+    PaymentTransaction.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        order_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "orders",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        user_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "users",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        amount: {
+          type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+          allowNull: false,
+          get() {
+            const val = this.getDataValue("amount");
+            return val ? Number(val) : 0;
+          }
+        },
+        gateway: {
+          type: import_sequelize2.DataTypes.STRING(50),
+          allowNull: false,
+          defaultValue: "zarinpal"
+        },
+        authority: {
+          type: import_sequelize2.DataTypes.STRING(100),
+          allowNull: false,
+          unique: true
+        },
+        status: {
+          type: import_sequelize2.DataTypes.ENUM("pending", "success", "failed"),
+          allowNull: false,
+          defaultValue: "pending"
+        },
+        ref_id: {
+          type: import_sequelize2.DataTypes.STRING(100),
+          allowNull: true
+        },
+        card_pan: {
+          type: import_sequelize2.DataTypes.STRING(50),
+          allowNull: true
+        }
+      },
+      {
+        sequelize,
+        tableName: "payment_transactions",
+        timestamps: true,
+        underscored: true
+      }
+    );
+    ProductTierPrice = class extends import_sequelize2.Model {
+    };
+    ProductTierPrice.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        product_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "products",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        min_quantity: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          validate: {
+            min: 2
+          },
+          comment: "\u062D\u062F\u0627\u0642\u0644 \u062A\u0639\u062F\u0627\u062F \u062E\u0631\u06CC\u062F \u062C\u0647\u062A \u0628\u0647\u0631\u0647\u200C\u0645\u0646\u062F\u06CC \u0627\u0632 \u0646\u0631\u062E \u0639\u0645\u062F\u0647\u200C\u0641\u0631\u0648\u0634\u06CC"
+        },
+        unit_price: {
+          type: import_sequelize2.DataTypes.DECIMAL(14, 0),
+          allowNull: false,
+          validate: {
+            min: 0
+          },
+          get() {
+            const val = this.getDataValue("unit_price");
+            return val ? Number(val) : 0;
+          },
+          comment: "\u0642\u06CC\u0645\u062A \u0647\u0631 \u0648\u0627\u062D\u062F \u062F\u0631 \u062E\u0631\u06CC\u062F \u0628\u0627\u0644\u0627\u06CC min_quantity \u0628\u0647 \u062A\u0648\u0645\u0627\u0646"
+        },
+        discount_label: {
+          type: import_sequelize2.DataTypes.STRING(150),
+          allowNull: true,
+          comment: "\u0639\u0646\u0648\u0627\u0646 \u062A\u062E\u0641\u06CC\u0641 (\u0645\u062B\u0644\u0627\u064B: \u062A\u062E\u0641\u06CC\u0641 \u062E\u0631\u06CC\u062F \u0628\u0627\u0644\u0627\u06CC \u06F1\u06F0 \u06A9\u0627\u0631\u062A\u0646)"
+        }
+      },
+      {
+        sequelize,
+        tableName: "product_tier_prices",
+        timestamps: true,
+        underscored: true,
+        indexes: [
+          {
+            fields: ["product_id", "min_quantity"]
+          }
+        ]
+      }
+    );
+    Recommendation = class extends import_sequelize2.Model {
+    };
+    Recommendation.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        expert_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "users",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        farmer_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "users",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        product_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "products",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        quantity: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          defaultValue: 1,
+          validate: {
+            min: 1
+          }
+        },
+        note: {
+          type: import_sequelize2.DataTypes.TEXT,
+          allowNull: true,
+          comment: "\u062F\u0633\u062A\u0648\u0631\u0627\u0644\u0639\u0645\u0644\u060C \u062F\u0648\u0632 \u0645\u0635\u0631\u0641 \u0648 \u062A\u0648\u0635\u06CC\u0647\u200C\u0647\u0627\u06CC \u0641\u0646\u06CC \u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u06AF\u06CC\u0627\u0647\u200C\u067E\u0632\u0634\u06A9"
+        },
+        status: {
+          type: import_sequelize2.DataTypes.ENUM("pending", "accepted", "ordered", "rejected"),
+          allowNull: false,
+          defaultValue: "pending"
+        }
+      },
+      {
+        sequelize,
+        tableName: "recommendations",
+        timestamps: true,
+        underscored: true,
+        indexes: [
+          {
+            fields: ["farmer_id"]
+          },
+          {
+            fields: ["expert_id"]
+          }
+        ]
+      }
+    );
+    Coupon = class extends import_sequelize2.Model {
+    };
+    Coupon.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        code: {
+          type: import_sequelize2.DataTypes.STRING(50),
+          allowNull: false,
+          unique: true
+        },
+        discount_type: {
+          type: import_sequelize2.DataTypes.ENUM("percent", "fixed"),
+          allowNull: false,
+          defaultValue: "percent"
+        },
+        discount_value: {
+          type: import_sequelize2.DataTypes.DECIMAL(12, 0),
+          allowNull: false,
+          get() {
+            const val = this.getDataValue("discount_value");
+            return val ? Number(val) : 0;
+          }
+        },
+        min_order_amount: {
+          type: import_sequelize2.DataTypes.DECIMAL(12, 0),
+          allowNull: false,
+          defaultValue: 0,
+          get() {
+            const val = this.getDataValue("min_order_amount");
+            return val ? Number(val) : 0;
+          }
+        },
+        max_uses: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: true
+        },
+        used_count: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          defaultValue: 0
+        },
+        expires_at: {
+          type: import_sequelize2.DataTypes.DATE,
+          allowNull: true
+        },
+        is_active: {
+          type: import_sequelize2.DataTypes.BOOLEAN,
+          allowNull: false,
+          defaultValue: true
+        }
+      },
+      {
+        sequelize,
+        tableName: "coupons",
+        timestamps: true,
+        underscored: true,
+        indexes: [
+          {
+            unique: true,
+            fields: ["code"]
+          }
+        ]
+      }
+    );
+    Wishlist = class extends import_sequelize2.Model {
+    };
+    Wishlist.init(
+      {
+        id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          autoIncrement: true,
+          primaryKey: true
+        },
+        user_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "users",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        },
+        product_id: {
+          type: import_sequelize2.DataTypes.INTEGER,
+          allowNull: false,
+          references: {
+            model: "products",
+            key: "id"
+          },
+          onUpdate: "CASCADE",
+          onDelete: "CASCADE"
+        }
+      },
+      {
+        sequelize,
+        tableName: "wishlists",
+        timestamps: true,
+        underscored: true,
+        indexes: [
+          {
+            unique: true,
+            fields: ["user_id", "product_id"]
+          }
+        ]
+      }
+    );
+    CartItem = Cart;
+    Category.hasMany(Product, {
+      foreignKey: "category_id",
+      as: "products"
+    });
+    Product.belongsTo(Category, {
+      foreignKey: "category_id",
+      as: "category"
+    });
+    Product.hasMany(ProductTierPrice, {
+      foreignKey: "product_id",
+      as: "tier_prices",
+      onDelete: "CASCADE"
+    });
+    ProductTierPrice.belongsTo(Product, {
+      foreignKey: "product_id",
+      as: "product"
+    });
+    User.hasMany(Order, {
+      foreignKey: "user_id",
+      as: "orders"
+    });
+    Order.belongsTo(User, {
+      foreignKey: "user_id",
+      as: "user"
+    });
+    Order.belongsTo(Coupon, {
+      foreignKey: "coupon_id",
+      as: "coupon"
+    });
+    Coupon.hasMany(Order, {
+      foreignKey: "coupon_id",
+      as: "orders"
+    });
+    Order.hasMany(OrderItem, {
+      foreignKey: "order_id",
+      as: "items"
+    });
+    OrderItem.belongsTo(Order, {
+      foreignKey: "order_id",
+      as: "order"
+    });
+    Product.hasMany(OrderItem, {
+      foreignKey: "product_id",
+      as: "order_items"
+    });
+    OrderItem.belongsTo(Product, {
+      foreignKey: "product_id",
+      as: "product"
+    });
+    User.hasMany(Cart, {
+      foreignKey: "user_id",
+      as: "cart"
+    });
+    User.hasMany(Cart, {
+      foreignKey: "user_id",
+      as: "cart_items"
+    });
+    Cart.belongsTo(User, {
+      foreignKey: "user_id",
+      as: "user"
+    });
+    Product.hasMany(Cart, {
+      foreignKey: "product_id",
+      as: "cart_entries"
+    });
+    Cart.belongsTo(Product, {
+      foreignKey: "product_id",
+      as: "product"
+    });
+    Order.hasMany(PaymentTransaction, {
+      foreignKey: "order_id",
+      as: "transactions"
+    });
+    PaymentTransaction.belongsTo(Order, {
+      foreignKey: "order_id",
+      as: "order"
+    });
+    User.hasMany(PaymentTransaction, {
+      foreignKey: "user_id",
+      as: "payments"
+    });
+    PaymentTransaction.belongsTo(User, {
+      foreignKey: "user_id",
+      as: "user"
+    });
+    Recommendation.belongsTo(User, {
+      foreignKey: "expert_id",
+      as: "expert"
+    });
+    Recommendation.belongsTo(User, {
+      foreignKey: "farmer_id",
+      as: "farmer"
+    });
+    Recommendation.belongsTo(Product, {
+      foreignKey: "product_id",
+      as: "product"
+    });
+    User.hasMany(Recommendation, {
+      foreignKey: "expert_id",
+      as: "expert_recommendations"
+    });
+    User.hasMany(Recommendation, {
+      foreignKey: "farmer_id",
+      as: "recommendations"
+    });
+    Product.hasMany(Recommendation, {
+      foreignKey: "product_id",
+      as: "recommendations"
+    });
+    Wishlist.belongsTo(User, {
+      foreignKey: "user_id",
+      as: "user"
+    });
+    Wishlist.belongsTo(Product, {
+      foreignKey: "product_id",
+      as: "product"
+    });
+    User.hasMany(Wishlist, {
+      foreignKey: "user_id",
+      as: "wishlist_items"
+    });
+    Product.hasMany(Wishlist, {
+      foreignKey: "product_id",
+      as: "wishlists"
+    });
+    models_default = {
+      sequelize,
+      Category,
+      Product,
+      ProductTierPrice,
+      User,
+      Order,
+      OrderItem,
+      Cart,
+      CartItem,
+      OtpVerification,
+      PaymentTransaction,
+      Recommendation,
+      Coupon,
+      Wishlist
+    };
+  }
+});
+
 // server.ts
-var import_express8 = __toESM(require("express"), 1);
+var import_express12 = __toESM(require("express"), 1);
 var import_path3 = __toESM(require("path"), 1);
 var import_fs3 = __toESM(require("fs"), 1);
 var import_cors = __toESM(require("cors"), 1);
@@ -46,9 +1042,25 @@ if (IS_PRODUCTION && (!process.env.JWT_SECRET || process.env.JWT_SECRET.trim() =
 var JWT_SECRET = process.env.JWT_SECRET || "agri_dev_secret_key_only_for_local_debugging_not_production_2026";
 var JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || "7d";
 var ALLOWED_ORIGINS = process.env.ALLOWED_ORIGINS ? process.env.ALLOWED_ORIGINS.split(",").map((o) => o.trim()).filter(Boolean) : [];
+var ZARINPAL_MERCHANT_ID = process.env.ZARINPAL_MERCHANT_ID || "00000000-0000-0000-0000-000000000000";
+var ZARINPAL_SANDBOX = process.env.ZARINPAL_SANDBOX !== "false";
+var SMS_PROVIDER = (process.env.SMS_PROVIDER || "mock").toLowerCase().trim();
+var KAVENEGAR_API_KEY = process.env.KAVENEGAR_API_KEY || process.env.SMS_API_KEY || "";
+var KAVENEGAR_TEMPLATE = process.env.KAVENEGAR_TEMPLATE || "agri-otp";
+var FARAZSMS_API_KEY = process.env.FARAZSMS_API_KEY || process.env.MELIPAYAMAK_API_KEY || "";
+var FARAZSMS_SENDER = process.env.FARAZSMS_SENDER || "3000505";
+var FARAZSMS_PATTERN_CODE = process.env.FARAZSMS_PATTERN_CODE || "agri_otp";
 var devError = (err) => {
   if (!IS_PRODUCTION && err) {
-    return { error: err?.message || String(err) };
+    const errorDetails = err?.errors?.map((e) => ({
+      field: e.path,
+      message: e.message,
+      validatorKey: e.validatorKey
+    }));
+    return {
+      error: err?.message || String(err),
+      ...errorDetails?.length ? { validationErrors: errorDetails } : {}
+    };
   }
   return {};
 };
@@ -106,462 +1118,8 @@ var securityHeaders = (req, res, next) => {
 // server/routes/categories.ts
 var import_express = require("express");
 
-// server/models/index.ts
-var import_sequelize2 = require("sequelize");
-
-// server/config/database.ts
-var import_sequelize = require("sequelize");
-var import_dotenv2 = __toESM(require("dotenv"), 1);
-var import_path = __toESM(require("path"), 1);
-var import_fs = __toESM(require("fs"), 1);
-import_dotenv2.default.config();
-var isProduction = process.env.NODE_ENV === "production";
-var dbHost = process.env.DB_HOST || "localhost";
-var dbPort = parseInt(process.env.DB_PORT || "3306", 10);
-var dbName = process.env.DB_NAME || "agri_store_db";
-var dbUser = process.env.DB_USER || "root";
-var dbPassword = process.env.DB_PASSWORD || "";
-var isMysqlConfigured = process.env.DB_DIALECT === "mysql" && (process.env.FORCE_MYSQL === "true" || process.env.DB_HOST && process.env.DB_HOST !== "localhost" && process.env.DB_HOST !== "127.0.0.1" || isProduction && process.env.DB_PASSWORD !== void 0);
-var dbDialect = isMysqlConfigured ? "mysql" : process.env.DB_DIALECT || "sqlite";
-var dataDir = import_path.default.join(process.cwd(), "data");
-if (!import_fs.default.existsSync(dataDir)) {
-  import_fs.default.mkdirSync(dataDir, { recursive: true });
-}
-var sequelize;
-if (dbDialect === "mysql") {
-  sequelize = new import_sequelize.Sequelize(dbName, dbUser, dbPassword, {
-    host: dbHost,
-    port: dbPort,
-    dialect: "mysql",
-    logging: isProduction ? false : (msg) => console.log(`[SQL]: ${msg}`),
-    pool: {
-      max: 10,
-      min: 0,
-      acquire: 3e4,
-      idle: 1e4
-    },
-    timezone: "+03:30",
-    // Iran Standard Time
-    dialectOptions: {
-      charset: "utf8mb4",
-      dateStrings: true,
-      typeCast: true
-    },
-    define: {
-      timestamps: true,
-      underscored: true,
-      charset: "utf8mb4",
-      collate: "utf8mb4_unicode_ci"
-    }
-  });
-} else {
-  sequelize = new import_sequelize.Sequelize({
-    dialect: "sqlite",
-    storage: import_path.default.join(dataDir, "agri_store.sqlite"),
-    logging: isProduction ? false : (msg) => console.log(`[SQLite]: ${msg}`),
-    define: {
-      timestamps: true,
-      underscored: true
-    }
-  });
-}
-async function testConnection() {
-  try {
-    await sequelize.authenticate();
-    const dialectName = sequelize.getDialect();
-    console.log(`\u2705 [Database] Successfully connected to ${dialectName.toUpperCase()} database.`);
-    return { success: true, dialect: dialectName, message: `Connected to ${dialectName.toUpperCase()}` };
-  } catch (error) {
-    console.error(`\u26A0\uFE0F [Database] Connection error on ${dbDialect}:`, error.message);
-    return { success: false, dialect: dbDialect, message: error.message };
-  }
-}
-
-// server/models/index.ts
-var Category = class extends import_sequelize2.Model {
-};
-Category.init(
-  {
-    id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      autoIncrement: true,
-      primaryKey: true
-    },
-    name: {
-      type: import_sequelize2.DataTypes.STRING(150),
-      allowNull: false,
-      unique: true,
-      validate: {
-        notEmpty: true
-      }
-    },
-    description: {
-      type: import_sequelize2.DataTypes.TEXT,
-      allowNull: true
-    }
-  },
-  {
-    sequelize,
-    tableName: "categories",
-    timestamps: true,
-    underscored: true
-  }
-);
-var Product = class extends import_sequelize2.Model {
-};
-Product.init(
-  {
-    id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      autoIncrement: true,
-      primaryKey: true
-    },
-    name: {
-      type: import_sequelize2.DataTypes.STRING(255),
-      allowNull: false,
-      validate: {
-        notEmpty: true
-      }
-    },
-    description: {
-      type: import_sequelize2.DataTypes.TEXT,
-      allowNull: true
-    },
-    price: {
-      type: import_sequelize2.DataTypes.DECIMAL(14, 0),
-      // Prices in Iranian Tomans
-      allowNull: false,
-      validate: {
-        min: 0
-      },
-      get() {
-        const rawValue = this.getDataValue("price");
-        return rawValue ? Number(rawValue) : 0;
-      }
-    },
-    stock: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      defaultValue: 0,
-      validate: {
-        min: 0
-      }
-    },
-    category_id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      references: {
-        model: "categories",
-        key: "id"
-      },
-      onUpdate: "CASCADE",
-      onDelete: "RESTRICT"
-    },
-    image_url: {
-      type: import_sequelize2.DataTypes.STRING(500),
-      allowNull: true
-    },
-    product_type: {
-      type: import_sequelize2.DataTypes.ENUM("\u06A9\u0648\u062F", "\u0633\u0645", "\u0628\u0630\u0631"),
-      allowNull: false,
-      validate: {
-        isIn: [["\u06A9\u0648\u062F", "\u0633\u0645", "\u0628\u0630\u0631"]]
-      }
-    },
-    required_permit_number: {
-      type: import_sequelize2.DataTypes.STRING(100),
-      allowNull: true,
-      comment: "\u0634\u0645\u0627\u0631\u0647 \u0645\u062C\u0648\u0632 \u0633\u0627\u0632\u0645\u0627\u0646 \u062D\u0641\u0638 \u0646\u0628\u0627\u062A\u0627\u062A \u06CC\u0627 \u0645\u0648\u0633\u0633\u0647 \u062A\u062D\u0642\u06CC\u0642\u0627\u062A \u062E\u0627\u06A9 \u0648 \u0622\u0628"
-    },
-    msds_file_url: {
-      type: import_sequelize2.DataTypes.STRING(500),
-      allowNull: true,
-      comment: "\u0622\u062F\u0631\u0633 \u0641\u0627\u06CC\u0644 \u0628\u0631\u06AF\u0647 \u0627\u0637\u0644\u0627\u0639\u0627\u062A \u0627\u06CC\u0645\u0646\u06CC \u0645\u0648\u0627\u062F \u0634\u06CC\u0645\u06CC\u0627\u06CC\u06CC MSDS"
-    },
-    brand: {
-      type: import_sequelize2.DataTypes.STRING(120),
-      allowNull: true
-    },
-    package_size: {
-      type: import_sequelize2.DataTypes.STRING(100),
-      allowNull: true
-    },
-    is_active: {
-      type: import_sequelize2.DataTypes.BOOLEAN,
-      allowNull: false,
-      defaultValue: true,
-      comment: "\u0648\u0636\u0639\u06CC\u062A \u0641\u0639\u0627\u0644/\u063A\u06CC\u0631\u0641\u0639\u0627\u0644 \u0628\u0648\u062F\u0646 \u0645\u062D\u0635\u0648\u0644 \u062F\u0631 \u06A9\u0627\u062A\u0627\u0644\u0648\u06AF"
-    }
-  },
-  {
-    sequelize,
-    tableName: "products",
-    timestamps: true,
-    underscored: true
-  }
-);
-var User = class extends import_sequelize2.Model {
-};
-User.init(
-  {
-    id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      autoIncrement: true,
-      primaryKey: true
-    },
-    phone_number: {
-      type: import_sequelize2.DataTypes.STRING(20),
-      allowNull: false,
-      unique: true,
-      validate: {
-        notEmpty: true
-      }
-    },
-    password_hash: {
-      type: import_sequelize2.DataTypes.STRING(255),
-      allowNull: false
-    },
-    full_name: {
-      type: import_sequelize2.DataTypes.STRING(150),
-      allowNull: false
-    },
-    farm_location: {
-      type: import_sequelize2.DataTypes.STRING(255),
-      allowNull: true,
-      comment: "\u0645\u0648\u0642\u0639\u06CC\u062A \u06CC\u0627 \u0627\u0633\u062A\u0627\u0646/\u0634\u0647\u0631 \u0645\u0632\u0631\u0639\u0647 \u06A9\u0634\u0627\u0648\u0631\u0632"
-    },
-    role: {
-      type: import_sequelize2.DataTypes.ENUM("customer", "admin"),
-      allowNull: false,
-      defaultValue: "customer"
-    }
-  },
-  {
-    sequelize,
-    tableName: "users",
-    timestamps: true,
-    underscored: true
-  }
-);
-var Order = class extends import_sequelize2.Model {
-};
-Order.init(
-  {
-    id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      autoIncrement: true,
-      primaryKey: true
-    },
-    user_id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      references: {
-        model: "users",
-        key: "id"
-      },
-      onUpdate: "CASCADE",
-      onDelete: "RESTRICT"
-    },
-    total_price: {
-      type: import_sequelize2.DataTypes.DECIMAL(14, 0),
-      allowNull: false,
-      validate: {
-        min: 0
-      },
-      get() {
-        const val = this.getDataValue("total_price");
-        return val ? Number(val) : 0;
-      }
-    },
-    status: {
-      type: import_sequelize2.DataTypes.ENUM("pending", "confirmed", "processing", "shipped", "delivered", "cancelled"),
-      allowNull: false,
-      defaultValue: "pending"
-    },
-    shipping_address: {
-      type: import_sequelize2.DataTypes.TEXT,
-      allowNull: true
-    },
-    tracking_code: {
-      type: import_sequelize2.DataTypes.STRING(100),
-      allowNull: true,
-      unique: true
-    }
-  },
-  {
-    sequelize,
-    tableName: "orders",
-    timestamps: true,
-    underscored: true,
-    indexes: [
-      {
-        unique: true,
-        fields: ["tracking_code"]
-      }
-    ]
-  }
-);
-var OrderItem = class extends import_sequelize2.Model {
-};
-OrderItem.init(
-  {
-    id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      autoIncrement: true,
-      primaryKey: true
-    },
-    order_id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      references: {
-        model: "orders",
-        key: "id"
-      },
-      onUpdate: "CASCADE",
-      onDelete: "CASCADE"
-    },
-    product_id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      references: {
-        model: "products",
-        key: "id"
-      },
-      onUpdate: "CASCADE",
-      onDelete: "RESTRICT"
-    },
-    quantity: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      defaultValue: 1,
-      validate: {
-        min: 1
-      }
-    },
-    unit_price: {
-      type: import_sequelize2.DataTypes.DECIMAL(14, 0),
-      allowNull: false,
-      validate: {
-        min: 0
-      },
-      get() {
-        const val = this.getDataValue("unit_price");
-        return val ? Number(val) : 0;
-      }
-    }
-  },
-  {
-    sequelize,
-    tableName: "order_items",
-    timestamps: true,
-    underscored: true
-  }
-);
-var Cart = class extends import_sequelize2.Model {
-};
-Cart.init(
-  {
-    id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      autoIncrement: true,
-      primaryKey: true
-    },
-    user_id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      references: {
-        model: "users",
-        key: "id"
-      },
-      onUpdate: "CASCADE",
-      onDelete: "CASCADE"
-    },
-    product_id: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      references: {
-        model: "products",
-        key: "id"
-      },
-      onUpdate: "CASCADE",
-      onDelete: "CASCADE"
-    },
-    quantity: {
-      type: import_sequelize2.DataTypes.INTEGER,
-      allowNull: false,
-      defaultValue: 1,
-      validate: {
-        min: 1
-      }
-    }
-  },
-  {
-    sequelize,
-    tableName: "carts",
-    timestamps: true,
-    underscored: true,
-    indexes: [
-      {
-        unique: true,
-        fields: ["user_id", "product_id"]
-      }
-    ]
-  }
-);
-Category.hasMany(Product, {
-  foreignKey: "category_id",
-  as: "products"
-});
-Product.belongsTo(Category, {
-  foreignKey: "category_id",
-  as: "category"
-});
-User.hasMany(Order, {
-  foreignKey: "user_id",
-  as: "orders"
-});
-Order.belongsTo(User, {
-  foreignKey: "user_id",
-  as: "user"
-});
-Order.hasMany(OrderItem, {
-  foreignKey: "order_id",
-  as: "items"
-});
-OrderItem.belongsTo(Order, {
-  foreignKey: "order_id",
-  as: "order"
-});
-Product.hasMany(OrderItem, {
-  foreignKey: "product_id",
-  as: "order_items"
-});
-OrderItem.belongsTo(Product, {
-  foreignKey: "product_id",
-  as: "product"
-});
-User.hasMany(Cart, {
-  foreignKey: "user_id",
-  as: "cart"
-});
-User.hasMany(Cart, {
-  foreignKey: "user_id",
-  as: "cart_items"
-});
-Cart.belongsTo(User, {
-  foreignKey: "user_id",
-  as: "user"
-});
-Product.hasMany(Cart, {
-  foreignKey: "product_id",
-  as: "cart_entries"
-});
-Cart.belongsTo(Product, {
-  foreignKey: "product_id",
-  as: "product"
-});
-
 // server/controllers/categoryController.ts
+init_models();
 var import_sequelize3 = require("sequelize");
 var getAllCategories = async (req, res) => {
   try {
@@ -658,6 +1216,7 @@ var import_express2 = require("express");
 
 // server/controllers/productController.ts
 var import_jsonwebtoken = __toESM(require("jsonwebtoken"), 1);
+init_models();
 var import_sequelize4 = require("sequelize");
 function isRequestAdmin(req) {
   try {
@@ -747,6 +1306,11 @@ var getAllProducts = async (req, res) => {
           model: Category,
           as: "category",
           attributes: ["id", "name", "description"]
+        },
+        {
+          model: ProductTierPrice,
+          as: "tier_prices",
+          attributes: ["id", "min_quantity", "unit_price", "discount_label"]
         }
       ],
       order,
@@ -780,6 +1344,11 @@ var getProductById = async (req, res) => {
           model: Category,
           as: "category",
           attributes: ["id", "name", "description"]
+        },
+        {
+          model: ProductTierPrice,
+          as: "tier_prices",
+          attributes: ["id", "min_quantity", "unit_price", "discount_label"]
         }
       ]
     });
@@ -813,6 +1382,7 @@ var getProductById = async (req, res) => {
 
 // server/controllers/adminController.ts
 var import_sequelize5 = require("sequelize");
+init_models();
 
 // server/middleware/upload.ts
 var import_multer = __toESM(require("multer"), 1);
@@ -998,6 +1568,125 @@ var adminProductUpload = (req, res, next) => {
   });
 };
 
+// server/services/smsService.ts
+var SmsService = class {
+  /**
+   * Generates a secure numeric verification code (5 digits)
+   */
+  static generateOtpCode() {
+    return Math.floor(1e4 + Math.random() * 9e4).toString();
+  }
+  /**
+   * Sends OTP verification SMS to farmer's mobile number
+   */
+  static async sendOtp(phoneNumber, code) {
+    const provider = (process.env.SMS_PROVIDER || "mock").toLowerCase().trim();
+    const isProduction3 = process.env.NODE_ENV === "production";
+    const kavenegarKey = process.env.KAVENEGAR_API_KEY || process.env.SMS_API_KEY;
+    const meliPayamakKey = process.env.MELIPAYAMAK_API_KEY;
+    const farazKey = process.env.FARAZSMS_API_KEY;
+    console.log("\n======================================================");
+    console.log(`\u{1F4F1} [SMS SERVICE] Sending OTP to farmer: ${phoneNumber}`);
+    console.log(`\u{1F511} [VERIFICATION CODE]: >>> ${code} <<<`);
+    console.log(`\u{1F4E1} [SMS PROVIDER]: ${provider.toUpperCase()}`);
+    console.log(`\u23F3 [EXPIRATION]: Valid for 2 minutes`);
+    console.log("======================================================\n");
+    if ((provider === "kavenegar" || !provider && kavenegarKey) && kavenegarKey) {
+      try {
+        const template = process.env.KAVENEGAR_TEMPLATE || "agri-otp";
+        const url = `https://api.kavenegar.com/v1/${kavenegarKey}/verify/lookup.json?receptor=${encodeURIComponent(
+          phoneNumber
+        )}&token=${encodeURIComponent(code)}&template=${encodeURIComponent(template)}`;
+        const response = await fetch(url, { method: "POST" });
+        const data = await response.json();
+        if (data?.return?.status === 200) {
+          console.log(`\u2705 [SMS Kavenegar] Sent successfully to ${phoneNumber}. Message ID: ${data?.entries?.[0]?.messageid}`);
+          return {
+            success: true,
+            message: "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u067E\u06CC\u0627\u0645\u06A9\u06CC \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0631\u0627\u06CC \u0634\u0645\u0627\u0631\u0647 \u0647\u0645\u0631\u0627\u0647 \u0634\u0645\u0627 \u0627\u0631\u0633\u0627\u0644 \u0634\u062F.",
+            messageId: String(data?.entries?.[0]?.messageid || "kavenegar"),
+            provider: "kavenegar"
+          };
+        } else {
+          console.error("\u274C [SMS Kavenegar] Failed response:", data);
+        }
+      } catch (err) {
+        console.error("\u274C [SMS Kavenegar] Network connection error:", err.message);
+      }
+    }
+    if ((provider === "farazsms" || provider === "melipayamak") && (farazKey || meliPayamakKey)) {
+      try {
+        const apiKey = farazKey || meliPayamakKey;
+        const patternCode = process.env.FARAZSMS_PATTERN_CODE || process.env.SMS_PATTERN_CODE || "agri_otp";
+        const sender = process.env.FARAZSMS_SENDER || "3000505";
+        const response = await fetch("https://ippanel.com/patterns/pattern", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "apikey": apiKey || ""
+          },
+          body: JSON.stringify({
+            originator: sender,
+            recipient: phoneNumber,
+            pattern_code: patternCode,
+            values: {
+              code
+            }
+          })
+        });
+        const data = await response.json();
+        if (response.ok) {
+          console.log(`\u2705 [SMS FarazSMS/MeliPayamak] Sent successfully to ${phoneNumber}`);
+          return {
+            success: true,
+            message: "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u067E\u06CC\u0627\u0645\u06A9\u06CC \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0631\u0627\u06CC \u0634\u0645\u0627 \u0627\u0631\u0633\u0627\u0644 \u0634\u062F.",
+            messageId: String(data || "farazsms"),
+            provider: "farazsms"
+          };
+        } else {
+          console.error("\u274C [SMS FarazSMS] Failed response:", data);
+        }
+      } catch (err) {
+        console.error("\u274C [SMS FarazSMS] Error:", err.message);
+      }
+    }
+    return {
+      success: true,
+      message: isProduction3 ? "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u067E\u06CC\u0627\u0645\u06A9\u06CC \u0627\u0631\u0633\u0627\u0644 \u0634\u062F (\u062D\u0627\u0644\u062A \u0622\u0632\u0645\u0627\u06CC\u0634\u06CC \u0633\u0631\u0648\u0631)." : `\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0628\u0631\u0627\u06CC \u062A\u0633\u062A \u0645\u062D\u06CC\u0637 \u062A\u0648\u0633\u0639\u0647: ${code}`,
+      messageId: `MOCK-${Date.now()}`,
+      provider: "mock"
+    };
+  }
+  /**
+   * Sends order status notification SMS (e.g. confirmed, shipped) to farmer
+   */
+  static async sendOrderStatusNotification(phoneNumber, trackingCode, status) {
+    const provider = (process.env.SMS_PROVIDER || "mock").toLowerCase().trim();
+    const isProduction3 = process.env.NODE_ENV === "production";
+    const statusPersian = {
+      pending: "\u062F\u0631 \u0627\u0646\u062A\u0638\u0627\u0631 \u0628\u0631\u0631\u0633\u06CC",
+      confirmed: "\u062A\u0623\u06CC\u06CC\u062F \u0634\u062F \u0648 \u062F\u0631 \u0646\u0648\u0628\u062A \u0622\u0645\u0627\u062F\u0647\u200C\u0633\u0627\u0632\u06CC \u0642\u0631\u0627\u0631 \u06AF\u0631\u0641\u062A",
+      processing: "\u062F\u0631 \u062D\u0627\u0644 \u0628\u0633\u062A\u0647\u200C\u0628\u0646\u062F\u06CC \u062F\u0631 \u0627\u0646\u0628\u0627\u0631 \u0645\u0631\u06A9\u0632\u06CC",
+      shipped: "\u062A\u062D\u0648\u06CC\u0644 \u0628\u0627\u0631\u0628\u0631\u06CC/\u067E\u0633\u062A \u06AF\u0631\u062F\u06CC\u062F \u0648 \u0627\u0631\u0633\u0627\u0644 \u0634\u062F",
+      delivered: "\u062A\u062D\u0648\u06CC\u0644 \u062F\u0627\u062F\u0647 \u0634\u062F",
+      cancelled: "\u0644\u063A\u0648 \u06AF\u0631\u062F\u06CC\u062F"
+    };
+    const statusText = statusPersian[status] || status;
+    const messageText = `\u06A9\u0634\u0627\u0648\u0631\u0632 \u06AF\u0631\u0627\u0645\u06CC\u060C \u0633\u0641\u0627\u0631\u0634 \u0646\u0647\u0627\u062F\u0647\u200C\u0647\u0627\u06CC \u0634\u0645\u0627 \u0628\u0627 \u06A9\u062F \u0631\u0647\u06AF\u06CC\u0631\u06CC ${trackingCode} ${statusText}. \u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC \u0622\u0648\u06CC\u0646\u06CC\u0627`;
+    console.log("\n======================================================");
+    console.log(`\u{1F4F1} [SMS SERVICE] Order Status SMS to: ${phoneNumber}`);
+    console.log(`\u{1F4E6} [TRACKING CODE]: ${trackingCode} | [STATUS]: ${status}`);
+    console.log(`\u{1F4AC} [MESSAGE]: ${messageText}`);
+    console.log("======================================================\n");
+    return {
+      success: true,
+      message: `\u067E\u06CC\u0627\u0645\u06A9 \u0648\u0636\u0639\u06CC\u062A \u0633\u0641\u0627\u0631\u0634 \u0628\u0631\u0627\u06CC ${phoneNumber} \u0627\u0631\u0633\u0627\u0644 \u0634\u062F.`,
+      messageId: `ORD-${Date.now()}`,
+      provider: isProduction3 ? provider : "mock"
+    };
+  }
+};
+
 // server/controllers/adminController.ts
 var getDashboardStats = async (req, res) => {
   try {
@@ -1046,6 +1735,9 @@ var getDashboardStats = async (req, res) => {
       order: [["stock", "ASC"]],
       limit: 6
     });
+    const unpaidOrdersCount = await Order.count({ where: { payment_status: "unpaid" } });
+    const pendingRecommendationsCount = await Recommendation.count({ where: { status: "pending" } }).catch(() => 0);
+    const activeCouponsCount = await Coupon.count({ where: { is_active: true } }).catch(() => 0);
     res.json({
       success: true,
       data: {
@@ -1057,6 +1749,9 @@ var getDashboardStats = async (req, res) => {
         total_users: totalUsers,
         orders_by_status: ordersByStatus,
         low_stock_products: lowStockProducts,
+        unpaid_orders_count: unpaidOrdersCount,
+        pending_recommendations_count: pendingRecommendationsCount,
+        active_coupons_count: activeCouponsCount,
         calculated_at: (/* @__PURE__ */ new Date()).toISOString()
       }
     });
@@ -1418,13 +2113,16 @@ var adminDeleteCategory = async (req, res) => {
 };
 var adminGetAllOrders = async (req, res) => {
   try {
-    const { status, search, page = "1", limit = "15" } = req.query;
+    const { status, payment_status, search, page = "1", limit = "15" } = req.query;
     const pageNum = Math.max(1, parseInt(page, 10) || 1);
     const limitNum = Math.min(100, Math.max(1, parseInt(limit, 10) || 15));
     const offset = (pageNum - 1) * limitNum;
     const whereConditions = {};
     if (status && status !== "all") {
       whereConditions.status = status;
+    }
+    if (payment_status && payment_status !== "all") {
+      whereConditions.payment_status = payment_status;
     }
     if (search) {
       const searchTerm = String(search).trim();
@@ -1506,6 +2204,15 @@ var adminUpdateOrderStatus = async (req, res) => {
     const oldStatus = order.status;
     order.status = status;
     await order.save();
+    if ((status === "confirmed" || status === "shipped") && order.user?.phone_number) {
+      SmsService.sendOrderStatusNotification(
+        order.user.phone_number,
+        order.tracking_code || `ORD-${order.id}`,
+        status
+      ).catch((err) => {
+        console.error("\u26A0\uFE0F [SMS] Failed to send order status notification:", err.message);
+      });
+    }
     res.json({
       success: true,
       message: `\u0648\u0636\u0639\u06CC\u062A \u0633\u0641\u0627\u0631\u0634 ${order.tracking_code} \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0632 "${oldStatus}" \u0628\u0647 "${status}" \u062A\u063A\u06CC\u06CC\u0631 \u06CC\u0627\u0641\u062A`,
@@ -1526,9 +2233,195 @@ var adminUpdateOrderStatus = async (req, res) => {
     });
   }
 };
+var adminGetProductTierPrices = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const product = await Product.findByPk(id);
+    if (!product) {
+      res.status(404).json({
+        success: false,
+        message: `\u0645\u062D\u0635\u0648\u0644 \u0628\u0627 \u0634\u0646\u0627\u0633\u0647 ${id} \u06CC\u0627\u0641\u062A \u0646\u0634\u062F`
+      });
+      return;
+    }
+    const tierPrices = await ProductTierPrice.findAll({
+      where: { product_id: product.id },
+      order: [["min_quantity", "ASC"]]
+    });
+    res.json({
+      success: true,
+      product_id: product.id,
+      product_name: product.name,
+      base_price: product.price,
+      data: tierPrices
+    });
+  } catch (error) {
+    console.error("Error in adminGetProductTierPrices:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0648\u0627\u06A9\u0634\u06CC \u0642\u06CC\u0645\u062A\u200C\u0647\u0627\u06CC \u067E\u0644\u06A9\u0627\u0646\u06CC \u0645\u062D\u0635\u0648\u0644",
+      ...devError(error)
+    });
+  }
+};
+var adminAddProductTierPrice = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { min_quantity, unit_price, discount_label } = req.body;
+    const product = await Product.findByPk(id);
+    if (!product) {
+      res.status(404).json({
+        success: false,
+        message: `\u0645\u062D\u0635\u0648\u0644 \u0628\u0627 \u0634\u0646\u0627\u0633\u0647 ${id} \u06CC\u0627\u0641\u062A \u0646\u0634\u062F`
+      });
+      return;
+    }
+    const minQty = parseInt(min_quantity, 10);
+    const price = parseFloat(unit_price);
+    if (isNaN(minQty) || minQty < 2) {
+      res.status(400).json({
+        success: false,
+        message: "\u062D\u062F\u0627\u0642\u0644 \u062A\u0639\u062F\u0627\u062F \u0628\u0631\u0627\u06CC \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 \u0628\u0627\u06CC\u062F \u0639\u062F\u062F \u0635\u062D\u06CC\u062D \u0628\u0632\u0631\u06AF\u062A\u0631 \u06CC\u0627 \u0645\u0633\u0627\u0648\u06CC \u06F2 \u0628\u0627\u0634\u062F"
+      });
+      return;
+    }
+    if (isNaN(price) || price <= 0) {
+      res.status(400).json({
+        success: false,
+        message: "\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F \u0639\u0645\u062F\u0647 \u0628\u0627\u06CC\u062F \u0645\u0642\u062F\u0627\u0631\u06CC \u0645\u062B\u0628\u062A \u0628\u0627\u0634\u062F"
+      });
+      return;
+    }
+    if (price >= Number(product.price)) {
+      res.status(400).json({
+        success: false,
+        message: `\u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 (${price.toLocaleString("fa-IR")} \u062A\u0648\u0645\u0627\u0646) \u0628\u0627\u06CC\u062F \u06A9\u0645\u062A\u0631 \u0627\u0632 \u0642\u06CC\u0645\u062A \u067E\u0627\u06CC\u0647 \u062E\u0631\u062F\u0647\u200C\u0641\u0631\u0648\u0634\u06CC (${Number(product.price).toLocaleString("fa-IR")} \u062A\u0648\u0645\u0627\u0646) \u0628\u0627\u0634\u062F`
+      });
+      return;
+    }
+    let existingTier = await ProductTierPrice.findOne({
+      where: {
+        product_id: product.id,
+        min_quantity: minQty
+      }
+    });
+    if (existingTier) {
+      await existingTier.update({
+        unit_price: price,
+        discount_label: discount_label?.trim() || null
+      });
+      res.json({
+        success: true,
+        message: "\u067E\u0644\u0647 \u062A\u062E\u0641\u06CC\u0641 \u0639\u0645\u062F\u0647 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0647\u200C\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u0634\u062F",
+        data: existingTier
+      });
+      return;
+    }
+    const newTier = await ProductTierPrice.create({
+      product_id: product.id,
+      min_quantity: minQty,
+      unit_price: price,
+      discount_label: discount_label?.trim() || null
+    });
+    res.status(201).json({
+      success: true,
+      message: "\u067E\u0644\u0647 \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0636\u0627\u0641\u0647 \u0634\u062F",
+      data: newTier
+    });
+  } catch (error) {
+    console.error("Error in adminAddProductTierPrice:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u062B\u0628\u062A \u067E\u0644\u0647 \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647",
+      ...devError(error)
+    });
+  }
+};
+var adminUpdateProductTierPrice = async (req, res) => {
+  try {
+    const { tierId } = req.params;
+    const { min_quantity, unit_price, discount_label } = req.body;
+    const tier = await ProductTierPrice.findByPk(tierId, {
+      include: [{ model: Product, as: "product" }]
+    });
+    if (!tier) {
+      res.status(404).json({
+        success: false,
+        message: "\u067E\u0644\u0647 \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F"
+      });
+      return;
+    }
+    const updates = {};
+    if (min_quantity !== void 0) {
+      const minQty = parseInt(min_quantity, 10);
+      if (isNaN(minQty) || minQty < 2) {
+        res.status(400).json({
+          success: false,
+          message: "\u062D\u062F\u0627\u0642\u0644 \u062A\u0639\u062F\u0627\u062F \u0628\u0627\u06CC\u062F \u0639\u062F\u062F \u0635\u062D\u06CC\u062D \u062D\u062F\u0627\u0642\u0644 \u06F2 \u0628\u0627\u0634\u062F"
+        });
+        return;
+      }
+      updates.min_quantity = minQty;
+    }
+    if (unit_price !== void 0) {
+      const price = parseFloat(unit_price);
+      if (isNaN(price) || price <= 0) {
+        res.status(400).json({
+          success: false,
+          message: "\u0642\u06CC\u0645\u062A \u0648\u0627\u062D\u062F \u0639\u0645\u062F\u0647 \u0628\u0627\u06CC\u062F \u0645\u0642\u062F\u0627\u0631\u06CC \u0645\u062B\u0628\u062A \u0628\u0627\u0634\u062F"
+        });
+        return;
+      }
+      updates.unit_price = price;
+    }
+    if (discount_label !== void 0) {
+      updates.discount_label = discount_label?.trim() || null;
+    }
+    await tier.update(updates);
+    res.json({
+      success: true,
+      message: "\u067E\u0644\u0647 \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0648\u06CC\u0631\u0627\u06CC\u0634 \u0634\u062F",
+      data: tier
+    });
+  } catch (error) {
+    console.error("Error in adminUpdateProductTierPrice:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0648\u06CC\u0631\u0627\u06CC\u0634 \u067E\u0644\u0647 \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647",
+      ...devError(error)
+    });
+  }
+};
+var adminDeleteProductTierPrice = async (req, res) => {
+  try {
+    const { tierId } = req.params;
+    const tier = await ProductTierPrice.findByPk(tierId);
+    if (!tier) {
+      res.status(404).json({
+        success: false,
+        message: "\u067E\u0644\u0647 \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F"
+      });
+      return;
+    }
+    await tier.destroy();
+    res.json({
+      success: true,
+      message: "\u067E\u0644\u0647 \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u062D\u0630\u0641 \u06AF\u0631\u062F\u06CC\u062F",
+      data: { id: Number(tierId) }
+    });
+  } catch (error) {
+    console.error("Error in adminDeleteProductTierPrice:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u062D\u0630\u0641 \u067E\u0644\u0647 \u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647",
+      ...devError(error)
+    });
+  }
+};
 
 // server/middleware/auth.ts
 var import_jsonwebtoken2 = __toESM(require("jsonwebtoken"), 1);
+init_models();
 var authenticateJWT = async (req, res, next) => {
   try {
     const authHeader = req.headers.authorization;
@@ -1596,6 +2489,33 @@ var requireAdmin = async (req, res, next) => {
     });
   }
 };
+var requireExpertOrAdmin = async (req, res, next) => {
+  try {
+    if (!req.user || !req.user.id) {
+      res.status(401).json({
+        success: false,
+        message: "\u062F\u0633\u062A\u0631\u0633\u06CC \u063A\u06CC\u0631\u0645\u062C\u0627\u0632: \u0644\u0637\u0641\u0627\u064B \u0627\u0628\u062A\u062F\u0627 \u0648\u0627\u0631\u062F \u062D\u0633\u0627\u0628 \u06A9\u0627\u0631\u0628\u0631\u06CC \u0634\u0648\u06CC\u062F"
+      });
+      return;
+    }
+    const dbUser2 = await User.findByPk(req.user.id);
+    if (!dbUser2 || dbUser2.role !== "expert" && dbUser2.role !== "admin") {
+      res.status(403).json({
+        success: false,
+        message: "\u062F\u0633\u062A\u0631\u0633\u06CC \u0645\u0645\u0646\u0648\u0639 (403 Forbidden): \u0627\u06CC\u0646 \u0628\u062E\u0634 \u0645\u0646\u062D\u0635\u0631\u0627\u064B \u062F\u0631 \u0627\u062E\u062A\u06CC\u0627\u0631 \u06A9\u0627\u0631\u0634\u0646\u0627\u0633\u0627\u0646 \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC\u060C \u06AF\u06CC\u0627\u0647\u200C\u067E\u0632\u0634\u06A9\u0627\u0646 \u06CC\u0627 \u0645\u062F\u06CC\u0631 \u0633\u0627\u0645\u0627\u0646\u0647 \u0645\u06CC\u200C\u0628\u0627\u0634\u062F."
+      });
+      return;
+    }
+    req.user = dbUser2.toJSON();
+    next();
+  } catch (error) {
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0628\u0631\u0631\u0633\u06CC \u0633\u0637\u062D \u062F\u0633\u062A\u0631\u0633\u06CC \u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u062F\u0631 \u067E\u0627\u06CC\u06AF\u0627\u0647 \u062F\u0627\u062F\u0647",
+      ...devError(error)
+    });
+  }
+};
 
 // server/middleware/rateLimiter.ts
 var import_express_rate_limit = __toESM(require("express-rate-limit"), 1);
@@ -1625,6 +2545,34 @@ var registerRateLimiter = (0, import_express_rate_limit.default)({
   message: {
     success: false,
     message: "\u062A\u0639\u062F\u0627\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A\u200C\u0647\u0627\u06CC \u062B\u0628\u062A\u200C\u0646\u0627\u0645 \u0628\u06CC\u0634 \u0627\u0632 \u062D\u062F \u0645\u062C\u0627\u0632 \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u06F1\u06F5 \u062F\u0642\u06CC\u0642\u0647 \u062F\u06CC\u06AF\u0631 \u0645\u062C\u062F\u062F\u0627\u064B \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F."
+  }
+});
+var otpSendRateLimiter = (0, import_express_rate_limit.default)({
+  windowMs: 10 * 60 * 1e3,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: {
+    xForwardedForHeader: false,
+    default: false
+  },
+  message: {
+    success: false,
+    message: "\u062A\u0639\u062F\u0627\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A\u200C\u0647\u0627\u06CC \u0627\u0631\u0633\u0627\u0644 \u067E\u06CC\u0627\u0645\u06A9 \u0628\u06CC\u0634 \u0627\u0632 \u062D\u062F \u0645\u062C\u0627\u0632 \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u06F1\u06F0 \u062F\u0642\u06CC\u0642\u0647 \u062F\u06CC\u06AF\u0631 \u0645\u062C\u062F\u062F\u0627\u064B \u062A\u0644\u0627\u0634 \u06A9\u0646\u06CC\u062F."
+  }
+});
+var otpVerifyRateLimiter = (0, import_express_rate_limit.default)({
+  windowMs: 10 * 60 * 1e3,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: {
+    xForwardedForHeader: false,
+    default: false
+  },
+  message: {
+    success: false,
+    message: "\u062A\u0639\u062F\u0627\u062F \u062A\u0644\u0627\u0634\u200C\u0647\u0627\u06CC \u0627\u0639\u062A\u0628\u0627\u0631\u0633\u0646\u062C\u06CC \u06A9\u062F \u067E\u06CC\u0627\u0645\u06A9\u06CC \u0628\u06CC\u0634 \u0627\u0632 \u062D\u062F \u0645\u062C\u0627\u0632 \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u06A9\u0645\u06CC \u0635\u0628\u0631 \u06A9\u0631\u062F\u0647 \u0648 \u0645\u062C\u062F\u062F\u0627\u064B \u06A9\u062F \u062F\u0631\u06CC\u0627\u0641\u062A \u0646\u0645\u0627\u06CC\u06CC\u062F."
   }
 });
 var uploadRateLimiter = (0, import_express_rate_limit.default)({
@@ -1657,6 +2605,8 @@ var import_express3 = require("express");
 // server/controllers/authController.ts
 var import_bcryptjs = __toESM(require("bcryptjs"), 1);
 var import_jsonwebtoken3 = __toESM(require("jsonwebtoken"), 1);
+var import_sequelize6 = require("sequelize");
+init_models();
 var register = async (req, res) => {
   try {
     const { phone_number, password, full_name, farm_location } = req.body;
@@ -1806,7 +2756,7 @@ var updateProfile = async (req, res) => {
       });
       return;
     }
-    const { full_name, farm_location } = req.body;
+    const { full_name, farm_location, land_area, main_crop } = req.body;
     const user = await User.findByPk(req.user.id);
     if (!user) {
       res.status(404).json({
@@ -1817,7 +2767,9 @@ var updateProfile = async (req, res) => {
     }
     await user.update({
       full_name: full_name !== void 0 ? full_name : user.full_name,
-      farm_location: farm_location !== void 0 ? farm_location : user.farm_location
+      farm_location: farm_location !== void 0 ? farm_location : user.farm_location,
+      land_area: land_area !== void 0 ? land_area === null || land_area === "" ? null : Number(land_area) : user.land_area,
+      main_crop: main_crop !== void 0 ? main_crop : user.main_crop
     });
     const updatedUser = await User.findByPk(req.user.id, {
       attributes: { exclude: ["password_hash"] }
@@ -1851,6 +2803,157 @@ var listUsers = async (_req, res) => {
     res.status(500).json({
       success: false,
       message: "\u062E\u0637\u0627 \u062F\u0631 \u062F\u0631\u06CC\u0627\u0641\u062A \u0644\u06CC\u0633\u062A \u06A9\u0627\u0631\u0628\u0631\u0627\u0646",
+      ...devError(error)
+    });
+  }
+};
+var sendOtp = async (req, res) => {
+  try {
+    const { phone_number } = req.body;
+    if (!phone_number || !/^09[0-9]{9}$/.test(phone_number.trim())) {
+      res.status(400).json({
+        success: false,
+        message: "\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644 \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A. \u0634\u0645\u0627\u0631\u0647 \u0628\u0627\u06CC\u062F \u06F1\u06F1 \u0631\u0642\u0645\u06CC \u0648 \u0628\u0627 09 \u0634\u0631\u0648\u0639 \u0634\u0648\u062F (\u0645\u062B\u0627\u0644: 09121234567)"
+      });
+      return;
+    }
+    const cleanPhone = phone_number.trim();
+    const recentOtp = await OtpVerification.findOne({
+      where: {
+        phone_number: cleanPhone,
+        is_used: false,
+        expires_at: {
+          [import_sequelize6.Op.gt]: /* @__PURE__ */ new Date()
+        }
+      },
+      order: [["created_at", "DESC"]]
+    });
+    if (recentOtp) {
+      const secondsLeft = Math.ceil((new Date(recentOtp.expires_at).getTime() - Date.now()) / 1e3);
+      if (secondsLeft > 60) {
+        res.status(429).json({
+          success: false,
+          message: `\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0627\u062E\u06CC\u0631\u0627\u064B \u0627\u0631\u0633\u0627\u0644 \u0634\u062F\u0647 \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B ${secondsLeft - 60} \u062B\u0627\u0646\u06CC\u0647 \u062F\u06CC\u06AF\u0631 \u0645\u062C\u062F\u062F\u0627\u064B \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u062F\u0647\u06CC\u062F.`,
+          retry_after_seconds: secondsLeft - 60
+        });
+        return;
+      }
+    }
+    const code = SmsService.generateOtpCode();
+    const expiresAt = new Date(Date.now() + 2 * 60 * 1e3);
+    await OtpVerification.create({
+      phone_number: cleanPhone,
+      code,
+      expires_at: expiresAt,
+      is_used: false,
+      attempts: 0
+    });
+    const smsResult = await SmsService.sendOtp(cleanPhone, code);
+    res.status(200).json({
+      success: true,
+      message: smsResult.message,
+      expires_in_seconds: 120,
+      ...process.env.NODE_ENV !== "production" && { dev_code: code }
+    });
+  } catch (error) {
+    console.error("\u274C Error sending OTP:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0627\u0631\u0633\u0627\u0644 \u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u067E\u06CC\u0627\u0645\u06A9\u06CC",
+      ...devError(error)
+    });
+  }
+};
+var verifyOtp = async (req, res) => {
+  try {
+    const { phone_number, code, full_name, farm_location } = req.body;
+    if (!phone_number || !code) {
+      res.status(400).json({
+        success: false,
+        message: "\u0634\u0645\u0627\u0631\u0647 \u0645\u0648\u0628\u0627\u06CC\u0644 \u0648 \u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0627\u0644\u0632\u0627\u0645\u06CC \u0647\u0633\u062A\u0646\u062F."
+      });
+      return;
+    }
+    const cleanPhone = phone_number.trim();
+    const cleanCode = code.trim();
+    const otpRecord = await OtpVerification.findOne({
+      where: {
+        phone_number: cleanPhone,
+        is_used: false,
+        expires_at: {
+          [import_sequelize6.Op.gt]: /* @__PURE__ */ new Date()
+        }
+      },
+      order: [["created_at", "DESC"]]
+    });
+    if (!otpRecord) {
+      res.status(400).json({
+        success: false,
+        message: "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0645\u0646\u0642\u0636\u06CC \u0634\u062F\u0647 \u06CC\u0627 \u062F\u0631\u062E\u0648\u0627\u0633\u062A\u06CC \u062B\u0628\u062A \u0646\u0634\u062F\u0647 \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u06A9\u062F \u062C\u062F\u06CC\u062F \u062F\u0631\u06CC\u0627\u0641\u062A \u06A9\u0646\u06CC\u062F."
+      });
+      return;
+    }
+    if (otpRecord.attempts >= 5) {
+      await otpRecord.update({ is_used: true });
+      res.status(400).json({
+        success: false,
+        message: "\u062A\u0639\u062F\u0627\u062F \u062A\u0644\u0627\u0634\u200C\u0647\u0627\u06CC \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u06CC\u0634 \u0627\u0632 \u062D\u062F \u0645\u062C\u0627\u0632 \u0627\u0633\u062A. \u0644\u0637\u0641\u0627\u064B \u0645\u062C\u062F\u062F\u0627\u064B \u06A9\u062F \u062F\u0631\u06CC\u0627\u0641\u062A \u06A9\u0646\u06CC\u062F."
+      });
+      return;
+    }
+    if (otpRecord.code !== cleanCode) {
+      await otpRecord.increment("attempts");
+      res.status(400).json({
+        success: false,
+        message: "\u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0648\u0627\u0631\u062F \u0634\u062F\u0647 \u0646\u0627\u062F\u0631\u0633\u062A \u0627\u0633\u062A."
+      });
+      return;
+    }
+    await otpRecord.update({ is_used: true });
+    let user = await User.findOne({ where: { phone_number: cleanPhone } });
+    let isNewUser = false;
+    if (!user) {
+      isNewUser = true;
+      const placeholderHash = await import_bcryptjs.default.hash(`OTP_SECURE_AUTH_${cleanPhone}_${Date.now()}_${Math.random()}`, 10);
+      user = await User.create({
+        phone_number: cleanPhone,
+        full_name: full_name ? full_name.trim() : "\u06A9\u0634\u0627\u0648\u0631\u0632 \u06AF\u0631\u0627\u0645\u06CC",
+        farm_location: farm_location ? farm_location.trim() : null,
+        role: "customer",
+        password_hash: placeholderHash
+      });
+    }
+    const token = import_jsonwebtoken3.default.sign(
+      {
+        id: user.id,
+        phone_number: user.phone_number,
+        role: user.role
+      },
+      JWT_SECRET,
+      { expiresIn: JWT_EXPIRES_IN }
+    );
+    res.status(200).json({
+      success: true,
+      message: isNewUser ? "\u062B\u0628\u062A\u200C\u0646\u0627\u0645 \u06A9\u0634\u0627\u0648\u0631\u0632 \u0628\u0627 \u06A9\u062F \u067E\u06CC\u0627\u0645\u06A9\u06CC \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0646\u062C\u0627\u0645 \u0634\u062F. \u062E\u0648\u0634 \u0622\u0645\u062F\u06CC\u062F!" : "\u0648\u0631\u0648\u062F \u0628\u0627 \u06A9\u062F \u067E\u06CC\u0627\u0645\u06A9\u06CC \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0646\u062C\u0627\u0645 \u0634\u062F. \u062E\u0648\u0634 \u0622\u0645\u062F\u06CC\u062F!",
+      token,
+      is_new_user: isNewUser,
+      user: {
+        id: user.id,
+        phone_number: user.phone_number,
+        full_name: user.full_name,
+        farm_location: user.farm_location,
+        land_area: user.land_area,
+        main_crop: user.main_crop,
+        role: user.role,
+        created_at: user.created_at,
+        updated_at: user.updated_at
+      }
+    });
+  } catch (error) {
+    console.error("\u274C Error verifying OTP:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0628\u0631\u0631\u0633\u06CC \u06A9\u062F \u062A\u0627\u06CC\u06CC\u062F \u0648 \u0627\u062D\u0631\u0627\u0632 \u0647\u0648\u06CC\u062A",
       ...devError(error)
     });
   }
@@ -1985,6 +3088,8 @@ var updateProfileSchema = import_joi.default.object({
 var router3 = (0, import_express3.Router)();
 router3.post("/register", registerRateLimiter, validate(registerUserSchema), register);
 router3.post("/login", loginRateLimiter, validate(loginUserSchema), login);
+router3.post("/otp/send", otpSendRateLimiter, sendOtp);
+router3.post("/otp/verify", otpVerifyRateLimiter, verifyOtp);
 router3.get("/me", authenticateToken, getMe);
 router3.put("/profile", authenticateToken, validate(updateProfileSchema), updateProfile);
 router3.get("/users", authenticateToken, requireAdmin, listUsers);
@@ -1992,6 +3097,9 @@ var auth_default = router3;
 
 // server/routes/cart.ts
 var import_express4 = require("express");
+
+// server/controllers/cartController.ts
+init_models();
 
 // server/utils/urlHelper.ts
 function toAbsoluteImageUrl(req, imageUrl) {
@@ -2017,6 +3125,10 @@ async function getFullCartData(userId, req) {
             model: Category,
             as: "category",
             attributes: ["id", "name"]
+          },
+          {
+            model: ProductTierPrice,
+            as: "tier_prices"
           }
         ]
       }
@@ -2025,20 +3137,32 @@ async function getFullCartData(userId, req) {
   });
   let totalPrice = 0;
   let totalQuantity = 0;
+  let totalSavings = 0;
   const formattedItems = cartItems.map((item) => {
     const product = item.product;
-    const unitPrice = product ? Number(product.price) : 0;
+    const basePrice = product ? Number(product.price) : 0;
     const quantity = item.quantity;
+    const tierPrices = product?.tier_prices || [];
+    const sortedTiers = [...tierPrices].sort((a, b) => b.min_quantity - a.min_quantity);
+    const activeTier = sortedTiers.find((t) => quantity >= t.min_quantity);
+    const unitPrice = activeTier ? Number(activeTier.unit_price) : basePrice;
+    const isTierDiscounted = activeTier ? unitPrice < basePrice : false;
+    const itemSavings = isTierDiscounted ? (basePrice - unitPrice) * quantity : 0;
     const lineTotal = unitPrice * quantity;
     totalPrice += lineTotal;
     totalQuantity += quantity;
+    totalSavings += itemSavings;
     return {
       id: item.id,
       user_id: item.user_id,
       product_id: item.product_id,
       quantity: item.quantity,
       unit_price: unitPrice,
+      base_price: basePrice,
+      is_tier_discounted: isTierDiscounted,
+      tier_discount_label: activeTier?.discount_label || (isTierDiscounted ? `\u062A\u062E\u0641\u06CC\u0641 \u0639\u0645\u062F\u0647 \u062E\u0631\u06CC\u062F \u0628\u0627\u0644\u0627\u06CC ${activeTier?.min_quantity} \u0639\u062F\u062F` : null),
       line_total: lineTotal,
+      savings: itemSavings,
       created_at: item.created_at,
       updated_at: item.updated_at,
       product: product ? {
@@ -2053,7 +3177,13 @@ async function getFullCartData(userId, req) {
         package_size: product.package_size,
         required_permit_number: product.required_permit_number,
         image_url: toAbsoluteImageUrl(req, product.image_url),
-        in_stock: product.stock >= item.quantity
+        in_stock: product.stock >= item.quantity,
+        tier_prices: tierPrices.map((t) => ({
+          id: t.id,
+          min_quantity: t.min_quantity,
+          unit_price: Number(t.unit_price),
+          discount_label: t.discount_label
+        }))
       } : null
     };
   });
@@ -2063,8 +3193,11 @@ async function getFullCartData(userId, req) {
       total_items: formattedItems.length,
       total_quantity: totalQuantity,
       total_price: totalPrice,
+      total_savings: totalSavings,
+      has_wholesale_discount: totalSavings > 0,
       currency: "\u062A\u0648\u0645\u0627\u0646",
-      total_price_formatted: `${totalPrice.toLocaleString("fa-IR")} \u062A\u0648\u0645\u0627\u0646`
+      total_price_formatted: `${totalPrice.toLocaleString("fa-IR")} \u062A\u0648\u0645\u0627\u0646`,
+      total_savings_formatted: totalSavings > 0 ? `${totalSavings.toLocaleString("fa-IR")} \u062A\u0648\u0645\u0627\u0646` : null
     }
   };
 }
@@ -2351,6 +3484,7 @@ var cart_default = router4;
 var import_express5 = require("express");
 
 // server/controllers/orderController.ts
+init_models();
 function generateTrackingCode() {
   const timestamp = Date.now().toString().slice(-6);
   const randomDigits = Math.floor(1e3 + Math.random() * 9e3);
@@ -2365,7 +3499,20 @@ var createOrder = async (req, res) => {
     });
     return;
   }
-  const { shipping_address: providedAddress } = req.body;
+  const {
+    shipping_address: providedAddress,
+    shipping_method: providedShippingMethod = "freight",
+    payment_method: providedPaymentMethod = "online",
+    coupon_code: providedCouponCode
+  } = req.body;
+  const validShippingMethods = ["courier", "freight", "post"];
+  const shippingMethod = validShippingMethods.includes(providedShippingMethod) ? providedShippingMethod : "freight";
+  let shippingCost = 0;
+  if (shippingMethod === "post") shippingCost = 45e3;
+  else if (shippingMethod === "courier") shippingCost = 8e4;
+  else shippingCost = 0;
+  const validPaymentMethods = ["online", "cash_on_delivery", "card_to_card"];
+  const paymentMethod = validPaymentMethods.includes(providedPaymentMethod) ? providedPaymentMethod : "online";
   const shippingAddress = providedAddress && typeof providedAddress === "string" && providedAddress.trim().length > 0 ? providedAddress.trim() : req.user?.farm_location || "\u062B\u0628\u062A \u0634\u062F\u0647 \u062A\u0648\u0633\u0637 \u06A9\u0634\u0627\u0648\u0631\u0632";
   const transaction = await sequelize.transaction();
   try {
@@ -2382,7 +3529,7 @@ var createOrder = async (req, res) => {
       });
       return;
     }
-    let calculatedGrandTotal = 0;
+    let calculatedItemsTotal = 0;
     const itemsToCreate = [];
     for (const cartItem of cartItems) {
       const product = await Product.findByPk(cartItem.product_id, {
@@ -2414,9 +3561,18 @@ var createOrder = async (req, res) => {
         });
         return;
       }
-      const realUnitPrice = Number(product.price);
+      const tierPrices = await ProductTierPrice.findAll({
+        where: { product_id: product.id },
+        order: [["min_quantity", "DESC"]],
+        transaction
+      });
+      let realUnitPrice = Number(product.price);
+      const applicableTier = tierPrices.find((t) => cartItem.quantity >= t.min_quantity);
+      if (applicableTier) {
+        realUnitPrice = Number(applicableTier.unit_price);
+      }
       const lineTotal = realUnitPrice * cartItem.quantity;
-      calculatedGrandTotal += lineTotal;
+      calculatedItemsTotal += lineTotal;
       itemsToCreate.push({
         product_id: product.id,
         quantity: cartItem.quantity,
@@ -2425,6 +3581,31 @@ var createOrder = async (req, res) => {
         productInstance: product
       });
     }
+    let appliedCoupon = null;
+    let discountAmount = 0;
+    if (providedCouponCode && typeof providedCouponCode === "string" && providedCouponCode.trim()) {
+      const cleanCode = providedCouponCode.trim().toUpperCase();
+      const coupon = await Coupon.findOne({
+        where: { code: cleanCode },
+        transaction,
+        lock: transaction.LOCK.UPDATE
+      });
+      if (coupon && coupon.is_active) {
+        const notExpired = !coupon.expires_at || new Date(coupon.expires_at) >= /* @__PURE__ */ new Date();
+        const underLimit = coupon.max_uses === null || coupon.used_count < coupon.max_uses;
+        const meetsMinAmount = calculatedItemsTotal >= Number(coupon.min_order_amount);
+        if (notExpired && underLimit && meetsMinAmount) {
+          appliedCoupon = coupon;
+          if (coupon.discount_type === "percent") {
+            discountAmount = Math.round(calculatedItemsTotal * Number(coupon.discount_value) / 100);
+          } else {
+            discountAmount = Math.min(Number(coupon.discount_value), calculatedItemsTotal);
+          }
+          await coupon.increment("used_count", { by: 1, transaction });
+        }
+      }
+    }
+    const calculatedGrandTotal = Math.max(0, calculatedItemsTotal - discountAmount) + shippingCost;
     let newOrder = null;
     let attempts = 0;
     const maxAttempts = 5;
@@ -2437,8 +3618,15 @@ var createOrder = async (req, res) => {
             user_id: userId,
             total_price: calculatedGrandTotal,
             status: "pending",
+            payment_status: "unpaid",
+            payment_method: paymentMethod,
+            shipping_method: shippingMethod,
+            shipping_cost: shippingCost,
             shipping_address: shippingAddress,
-            tracking_code: trackingCode
+            tracking_code: trackingCode,
+            coupon_id: appliedCoupon ? appliedCoupon.id : null,
+            coupon_code: appliedCoupon ? appliedCoupon.code : null,
+            discount_amount: discountAmount
           },
           { transaction }
         );
@@ -2672,6 +3860,223 @@ var orders_default = router5;
 
 // server/routes/admin.ts
 var import_express6 = require("express");
+
+// server/controllers/recommendationController.ts
+init_models();
+var createRecommendation = async (req, res) => {
+  try {
+    const expertId = req.user?.id;
+    if (!expertId) {
+      res.status(401).json({ success: false, message: "\u0644\u0637\u0641\u0627\u064B \u0627\u0628\u062A\u062F\u0627 \u0648\u0627\u0631\u062F \u062D\u0633\u0627\u0628 \u06A9\u0627\u0631\u0628\u0631\u06CC \u062E\u0648\u062F \u0634\u0648\u06CC\u062F" });
+      return;
+    }
+    const { farmer_id, product_id, quantity = 1, note } = req.body;
+    if (!farmer_id || !product_id) {
+      res.status(400).json({
+        success: false,
+        message: "\u0634\u0646\u0627\u0633\u0647 \u06A9\u0634\u0627\u0648\u0631\u0632 (farmer_id) \u0648 \u0634\u0646\u0627\u0633\u0647 \u0646\u0647\u0627\u062F\u0647 \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC (product_id) \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A"
+      });
+      return;
+    }
+    const farmer = await User.findByPk(farmer_id);
+    if (!farmer) {
+      res.status(404).json({
+        success: false,
+        message: `\u06A9\u0634\u0627\u0648\u0631\u0632 \u0628\u0627 \u0634\u0646\u0627\u0633\u0647 ${farmer_id} \u062F\u0631 \u067E\u0627\u06CC\u06AF\u0627\u0647 \u062F\u0627\u062F\u0647 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F`
+      });
+      return;
+    }
+    const product = await Product.findByPk(product_id);
+    if (!product) {
+      res.status(404).json({
+        success: false,
+        message: `\u0646\u0647\u0627\u062F\u0647 \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC \u0628\u0627 \u0634\u0646\u0627\u0633\u0647 ${product_id} \u062F\u0631 \u0627\u0646\u0628\u0627\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F`
+      });
+      return;
+    }
+    const parsedQty = Math.max(1, parseInt(quantity, 10) || 1);
+    const recommendation = await Recommendation.create({
+      expert_id: expertId,
+      farmer_id: Number(farmer_id),
+      product_id: Number(product_id),
+      quantity: parsedQty,
+      note: note ? String(note).trim() : null,
+      status: "pending"
+    });
+    const fullRecommendation = await Recommendation.findByPk(recommendation.id, {
+      include: [
+        { model: Product, as: "product" },
+        { model: User, as: "farmer", attributes: ["id", "full_name", "phone_number", "farm_location", "main_crop", "land_area"] },
+        { model: User, as: "expert", attributes: ["id", "full_name", "phone_number"] }
+      ]
+    });
+    res.status(201).json({
+      success: true,
+      message: "\u062A\u0648\u0635\u06CC\u0647 \u0641\u0646\u06CC \u0648 \u0646\u0633\u062E\u0647 \u06AF\u06CC\u0627\u0647\u200C\u067E\u0632\u0634\u06A9\u06CC \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0631\u0627\u06CC \u06A9\u0634\u0627\u0648\u0631\u0632 \u062B\u0628\u062A \u06AF\u0631\u062F\u06CC\u062F",
+      data: fullRecommendation
+    });
+  } catch (error) {
+    console.error("Error in createRecommendation:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u062B\u0628\u062A \u062A\u0648\u0635\u06CC\u0647 \u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u062F\u0631 \u067E\u0627\u06CC\u06AF\u0627\u0647 \u062F\u0627\u062F\u0647",
+      ...devError(error)
+    });
+  }
+};
+var getMyRecommendations = async (req, res) => {
+  try {
+    const farmerId = req.user?.id;
+    if (!farmerId) {
+      res.status(401).json({ success: false, message: "\u0644\u0637\u0641\u0627\u064B \u0627\u0628\u062A\u062F\u0627 \u0648\u0627\u0631\u062F \u062D\u0633\u0627\u0628 \u06A9\u0627\u0631\u0628\u0631\u06CC \u062E\u0648\u062F \u0634\u0648\u06CC\u062F" });
+      return;
+    }
+    const recommendations = await Recommendation.findAll({
+      where: { farmer_id: farmerId },
+      include: [
+        {
+          model: Product,
+          as: "product",
+          attributes: ["id", "name", "price", "product_type", "brand", "package_size", "image_url", "stock"]
+        },
+        {
+          model: User,
+          as: "expert",
+          attributes: ["id", "full_name", "phone_number"]
+        }
+      ],
+      order: [["created_at", "DESC"]]
+    });
+    res.json({
+      success: true,
+      count: recommendations.length,
+      data: recommendations
+    });
+  } catch (error) {
+    console.error("Error in getMyRecommendations:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0648\u0627\u06A9\u0634\u06CC \u062A\u0648\u0635\u06CC\u0647\u200C\u0647\u0627\u06CC \u06AF\u06CC\u0627\u0647\u200C\u067E\u0632\u0634\u06A9\u06CC \u06A9\u0634\u0627\u0648\u0631\u0632",
+      ...devError(error)
+    });
+  }
+};
+var acceptRecommendation = async (req, res) => {
+  try {
+    const farmerId = req.user?.id;
+    const { id } = req.params;
+    if (!farmerId) {
+      res.status(401).json({ success: false, message: "\u0644\u0637\u0641\u0627\u064B \u0627\u0628\u062A\u062F\u0627 \u0648\u0627\u0631\u062F \u0634\u0648\u06CC\u062F" });
+      return;
+    }
+    const recommendation = await Recommendation.findOne({
+      where: {
+        id,
+        farmer_id: farmerId
+      },
+      include: [{ model: Product, as: "product" }]
+    });
+    if (!recommendation) {
+      res.status(404).json({
+        success: false,
+        message: "\u062A\u0648\u0635\u06CC\u0647 \u0645\u0648\u0631\u062F \u0646\u0638\u0631 \u0628\u0631\u0627\u06CC \u062D\u0633\u0627\u0628 \u06A9\u0627\u0631\u0628\u0631\u06CC \u0634\u0645\u0627 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F"
+      });
+      return;
+    }
+    if (recommendation.product && recommendation.product.stock < recommendation.quantity) {
+      res.status(400).json({
+        success: false,
+        message: `\u0645\u0648\u062C\u0648\u062F\u06CC \u06A9\u0627\u0644\u0627 \u062F\u0631 \u0627\u0646\u0628\u0627\u0631 (${recommendation.product.stock} \u0639\u062F\u062F) \u06A9\u0645\u062A\u0631 \u0627\u0632 \u062A\u0639\u062F\u0627\u062F \u062A\u0648\u0635\u06CC\u0647 \u0634\u062F\u0647 \u0627\u0633\u062A`
+      });
+      return;
+    }
+    let cartItem = await Cart.findOne({
+      where: {
+        user_id: farmerId,
+        product_id: recommendation.product_id
+      }
+    });
+    if (cartItem) {
+      cartItem.quantity += recommendation.quantity;
+      await cartItem.save();
+    } else {
+      cartItem = await Cart.create({
+        user_id: farmerId,
+        product_id: recommendation.product_id,
+        quantity: recommendation.quantity
+      });
+    }
+    recommendation.status = "accepted";
+    await recommendation.save();
+    res.json({
+      success: true,
+      message: `\u062A\u0648\u0635\u06CC\u0647 \u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u067E\u0630\u06CC\u0631\u0641\u062A\u0647 \u0634\u062F \u0648 ${recommendation.quantity} \u0639\u062F\u062F \xAB${recommendation.product?.name || "\u06A9\u0627\u0644\u0627"}\xBB \u0628\u0647 \u0633\u0628\u062F \u062E\u0631\u06CC\u062F \u0627\u0636\u0627\u0641\u0647 \u06AF\u0631\u062F\u06CC\u062F`,
+      data: {
+        recommendation_id: recommendation.id,
+        cart_item: cartItem
+      }
+    });
+  } catch (error) {
+    console.error("Error in acceptRecommendation:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0627\u0641\u0632\u0648\u062F\u0646 \u062A\u0648\u0635\u06CC\u0647 \u0628\u0647 \u0633\u0628\u062F \u062E\u0631\u06CC\u062F",
+      ...devError(error)
+    });
+  }
+};
+var adminGetAllRecommendations = async (req, res) => {
+  try {
+    const { status } = req.query;
+    const whereClause = {};
+    if (status && status !== "all") {
+      whereClause.status = status;
+    }
+    const recommendations = await Recommendation.findAll({
+      where: whereClause,
+      include: [
+        { model: Product, as: "product", attributes: ["id", "name", "price", "product_type", "brand", "stock"] },
+        { model: User, as: "farmer", attributes: ["id", "full_name", "phone_number", "farm_location", "main_crop", "land_area"] },
+        { model: User, as: "expert", attributes: ["id", "full_name", "phone_number"] }
+      ],
+      order: [["created_at", "DESC"]]
+    });
+    res.json({
+      success: true,
+      count: recommendations.length,
+      data: recommendations
+    });
+  } catch (error) {
+    console.error("Error in adminGetAllRecommendations:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0648\u0627\u06A9\u0634\u06CC \u0644\u06CC\u0633\u062A \u06A9\u0644\u06CC \u062A\u0648\u0635\u06CC\u0647\u200C\u0647\u0627",
+      ...devError(error)
+    });
+  }
+};
+var getFarmersListForExpert = async (req, res) => {
+  try {
+    const farmers = await User.findAll({
+      attributes: ["id", "full_name", "phone_number", "farm_location", "land_area", "main_crop", "role"],
+      order: [["full_name", "ASC"]]
+    });
+    res.json({
+      success: true,
+      count: farmers.length,
+      data: farmers
+    });
+  } catch (error) {
+    console.error("Error in getFarmersListForExpert:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0648\u0627\u06A9\u0634\u06CC \u0641\u0647\u0631\u0633\u062A \u06A9\u0634\u0627\u0648\u0631\u0632\u0627\u0646",
+      ...devError(error)
+    });
+  }
+};
+
+// server/routes/admin.ts
 var router6 = (0, import_express6.Router)();
 router6.use(authenticateToken);
 router6.use(requireAdmin);
@@ -2679,22 +4084,165 @@ router6.get("/dashboard/stats", getDashboardStats);
 router6.post("/products", uploadRateLimiter, adminProductUpload, adminCreateProduct);
 router6.put("/products/:id", uploadRateLimiter, adminProductUpload, adminUpdateProduct);
 router6.delete("/products/:id", adminDeleteProduct);
+router6.get("/products/:id/tier-prices", adminGetProductTierPrices);
+router6.post("/products/:id/tier-prices", adminAddProductTierPrice);
+router6.put("/tier-prices/:tierId", adminUpdateProductTierPrice);
+router6.delete("/tier-prices/:tierId", adminDeleteProductTierPrice);
 router6.post("/categories", adminCreateCategory);
 router6.put("/categories/:id", adminUpdateCategory);
 router6.delete("/categories/:id", adminDeleteCategory);
 router6.get("/orders", adminGetAllOrders);
 router6.put("/orders/:id/status", adminUpdateOrderStatus);
+router6.get("/recommendations", adminGetAllRecommendations);
 var admin_default = router6;
 
 // server/routes/system.ts
 var import_express7 = require("express");
+init_database();
+init_models();
 
 // server/scripts/seed.ts
 var import_bcryptjs2 = __toESM(require("bcryptjs"), 1);
+init_models();
+
+// server/scripts/syncDb.ts
+init_database();
+init_models();
+async function syncDatabase(options = { alter: true }) {
+  console.log("\u{1F504} [DB Sync] Connecting to database and syncing schemas...");
+  const conn = await testConnection();
+  if (!conn.success) {
+    throw new Error(`Failed to connect to database: ${conn.message}`);
+  }
+  const dialect = sequelize.getDialect();
+  await sequelize.sync();
+  if (dialect === "sqlite") {
+    try {
+      const [columns] = await sequelize.query("PRAGMA table_info(products);");
+      const hasIsActive = columns.some((col) => col.name === "is_active");
+      if (!hasIsActive) {
+        console.log("\u2139\uFE0F [DB Migration] Adding is_active column to products table...");
+        await sequelize.query("ALTER TABLE products ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1;");
+      }
+    } catch (e) {
+      console.log("\u26A0\uFE0F [DB Migration note on products]:", e.message);
+    }
+    try {
+      const [userCols] = await sequelize.query("PRAGMA table_info(users);");
+      const colNames = userCols.map((c) => c.name);
+      if (!colNames.includes("role")) {
+        await sequelize.query("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer';");
+      }
+      if (!colNames.includes("land_area")) {
+        await sequelize.query("ALTER TABLE users ADD COLUMN land_area DECIMAL(10, 2) NULL;");
+      }
+      if (!colNames.includes("main_crop")) {
+        await sequelize.query("ALTER TABLE users ADD COLUMN main_crop VARCHAR(150) NULL;");
+      }
+    } catch (e) {
+      console.log("\u26A0\uFE0F [DB Migration note on users]:", e.message);
+    }
+    try {
+      const [orderCols] = await sequelize.query("PRAGMA table_info(orders);");
+      const colNames = orderCols.map((c) => c.name);
+      if (!colNames.includes("payment_status")) {
+        await sequelize.query("ALTER TABLE orders ADD COLUMN payment_status VARCHAR(20) NOT NULL DEFAULT 'unpaid';");
+      }
+      if (!colNames.includes("payment_method")) {
+        await sequelize.query("ALTER TABLE orders ADD COLUMN payment_method VARCHAR(30) NOT NULL DEFAULT 'online';");
+      }
+      if (!colNames.includes("shipping_method")) {
+        await sequelize.query("ALTER TABLE orders ADD COLUMN shipping_method VARCHAR(30) NOT NULL DEFAULT 'freight';");
+      }
+      if (!colNames.includes("shipping_cost")) {
+        await sequelize.query("ALTER TABLE orders ADD COLUMN shipping_cost DECIMAL(12, 0) NOT NULL DEFAULT 0;");
+      }
+      if (!colNames.includes("payment_ref_id")) {
+        await sequelize.query("ALTER TABLE orders ADD COLUMN payment_ref_id VARCHAR(100) NULL;");
+      }
+      if (!colNames.includes("coupon_id")) {
+        await sequelize.query("ALTER TABLE orders ADD COLUMN coupon_id INTEGER NULL;");
+      }
+      if (!colNames.includes("coupon_code")) {
+        await sequelize.query("ALTER TABLE orders ADD COLUMN coupon_code VARCHAR(50) NULL;");
+      }
+      if (!colNames.includes("discount_amount")) {
+        await sequelize.query("ALTER TABLE orders ADD COLUMN discount_amount DECIMAL(14, 0) NOT NULL DEFAULT 0;");
+      }
+    } catch (e) {
+      console.log("\u26A0\uFE0F [DB Migration note on orders]:", e.message);
+    }
+  } else {
+    const isProduction3 = process.env.NODE_ENV === "production";
+    if (isProduction3) {
+      console.log("\u{1F6E1}\uFE0F [DB Sync] Production mode: Running safe sequelize.sync() WITHOUT alter to prevent table corruption.");
+      await sequelize.sync();
+      try {
+        const [userCols] = await sequelize.query(
+          "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'users';"
+        );
+        const names = userCols.map((c) => c.COLUMN_NAME);
+        if (!names.includes("land_area")) {
+          await sequelize.query("ALTER TABLE users ADD COLUMN land_area DECIMAL(10, 2) NULL;");
+        }
+        if (!names.includes("main_crop")) {
+          await sequelize.query("ALTER TABLE users ADD COLUMN main_crop VARCHAR(150) NULL;");
+        }
+        try {
+          await sequelize.query("ALTER TABLE users MODIFY COLUMN password_hash VARCHAR(255) NULL;");
+        } catch {
+        }
+        const [orderCols] = await sequelize.query(
+          "SELECT COLUMN_NAME FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'orders';"
+        );
+        const orderNames = orderCols.map((c) => c.COLUMN_NAME);
+        if (!orderNames.includes("payment_status")) {
+          await sequelize.query("ALTER TABLE orders ADD COLUMN payment_status ENUM('unpaid', 'paid', 'failed', 'refunded') NOT NULL DEFAULT 'unpaid';");
+        }
+        if (!orderNames.includes("payment_method")) {
+          await sequelize.query("ALTER TABLE orders ADD COLUMN payment_method ENUM('online', 'cash_on_delivery', 'card_to_card') NOT NULL DEFAULT 'online';");
+        }
+        if (!orderNames.includes("shipping_method")) {
+          await sequelize.query("ALTER TABLE orders ADD COLUMN shipping_method ENUM('courier', 'freight', 'post') NOT NULL DEFAULT 'freight';");
+        }
+        if (!orderNames.includes("shipping_cost")) {
+          await sequelize.query("ALTER TABLE orders ADD COLUMN shipping_cost DECIMAL(12, 0) NOT NULL DEFAULT 0;");
+        }
+        if (!orderNames.includes("payment_ref_id")) {
+          await sequelize.query("ALTER TABLE orders ADD COLUMN payment_ref_id VARCHAR(100) NULL;");
+        }
+        if (!orderNames.includes("coupon_id")) {
+          await sequelize.query("ALTER TABLE orders ADD COLUMN coupon_id INT NULL;");
+        }
+        if (!orderNames.includes("coupon_code")) {
+          await sequelize.query("ALTER TABLE orders ADD COLUMN coupon_code VARCHAR(50) NULL;");
+        }
+        if (!orderNames.includes("discount_amount")) {
+          await sequelize.query("ALTER TABLE orders ADD COLUMN discount_amount DECIMAL(14, 0) NOT NULL DEFAULT 0;");
+        }
+      } catch (err) {
+        console.log("\u26A0\uFE0F [Production MySQL column check]:", err.message);
+      }
+    } else {
+      await sequelize.sync(options);
+    }
+  }
+  console.log("\u2705 [DB Sync] All database tables (Categories, Products, ProductTierPrices, Users, Orders, OrderItems, CartItems, OtpVerifications, PaymentTransactions, Recommendations, Coupons, Wishlists) synchronized successfully!");
+}
+if (process.argv[1]?.endsWith("syncDb.ts") || process.argv[1]?.endsWith("syncDb.js")) {
+  syncDatabase({ alter: process.env.NODE_ENV !== "production" }).then(() => {
+    console.log("\u{1F680} Database sync process finished.");
+    process.exit(0);
+  }).catch((err) => {
+    console.error("\u274C Database sync failed:", err);
+    process.exit(1);
+  });
+}
+
+// server/scripts/seed.ts
 async function seedDatabase() {
   console.log("\u{1F331} [DB Seed] Starting database seeding with realistic agricultural data...");
-  await testConnection();
-  await sequelize.sync({ alter: process.env.NODE_ENV !== "production" });
+  await syncDatabase();
   const categoriesData = [
     {
       name: "\u06A9\u0648\u062F\u0647\u0627\u06CC \u0634\u06CC\u0645\u06CC\u0627\u06CC\u06CC \u0648 \u0627\u0631\u06AF\u0627\u0646\u06CC\u06A9",
@@ -2889,6 +4437,51 @@ async function seedDatabase() {
     if (created) insertedCount++;
   }
   console.log(`\u2705 Seeded ${insertedCount} new products (Total catalog size: ${productsData.length}).`);
+  const { ProductTierPrice: ProductTierPrice2 } = await Promise.resolve().then(() => (init_models(), models_exports));
+  const allProducts = await Product.findAll();
+  const npkProduct = allProducts.find((p) => p.name.includes("NPK 20-20-20"));
+  if (npkProduct) {
+    await ProductTierPrice2.findOrCreate({
+      where: { product_id: npkProduct.id, min_quantity: 5 },
+      defaults: {
+        product_id: npkProduct.id,
+        min_quantity: 5,
+        unit_price: 92e4,
+        discount_label: "\u062A\u062E\u0641\u06CC\u0641 \u062E\u0631\u06CC\u062F \u06F5 \u06A9\u06CC\u0633\u0647 \u0628\u0647 \u0628\u0627\u0644\u0627 (\u06F6\u066A)"
+      }
+    });
+    await ProductTierPrice2.findOrCreate({
+      where: { product_id: npkProduct.id, min_quantity: 10 },
+      defaults: {
+        product_id: npkProduct.id,
+        min_quantity: 10,
+        unit_price: 86e4,
+        discount_label: "\u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 \u06F1\u06F0 \u06A9\u06CC\u0633\u0647 \u0628\u0647 \u0628\u0627\u0644\u0627 (\u06F1\u06F2\u066A)"
+      }
+    });
+  }
+  const humicProduct = allProducts.find((p) => p.name.includes("\u0647\u06CC\u0648\u0645\u06CC\u06A9 \u0627\u0633\u06CC\u062F"));
+  if (humicProduct) {
+    await ProductTierPrice2.findOrCreate({
+      where: { product_id: humicProduct.id, min_quantity: 10 },
+      defaults: {
+        product_id: humicProduct.id,
+        min_quantity: 10,
+        unit_price: 38e4,
+        discount_label: "\u062A\u062E\u0641\u06CC\u0641 \u06A9\u0627\u0631\u062A\u0646\u06CC \u06F1\u06F0 \u0639\u062F\u062F\u06CC (\u06F1\u06F0\u066A)"
+      }
+    });
+    await ProductTierPrice2.findOrCreate({
+      where: { product_id: humicProduct.id, min_quantity: 25 },
+      defaults: {
+        product_id: humicProduct.id,
+        min_quantity: 25,
+        unit_price: 35e4,
+        discount_label: "\u0642\u06CC\u0645\u062A \u0639\u0645\u062F\u0647 \u067E\u062E\u0634 \u0628\u0627\u0644\u0627\u06CC \u06F2\u06F5 \u0639\u062F\u062F (\u06F1\u06F7\u066A)"
+      }
+    });
+  }
+  console.log("\u2705 Seeded sample wholesale tier prices.");
   if (process.env.NODE_ENV !== "production") {
     const adminPasswordHash = await import_bcryptjs2.default.hash("admin123456", 10);
     await User.findOrCreate({
@@ -2898,6 +4491,8 @@ async function seedDatabase() {
         password_hash: adminPasswordHash,
         full_name: "\u0645\u062F\u06CC\u0631 \u0627\u0631\u0634\u062F \u0633\u0627\u0645\u0627\u0646\u0647 \u0646\u0647\u0627\u062F\u0647\u200C\u0647\u0627\u06CC \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC",
         farm_location: "\u062F\u0641\u062A\u0631 \u0645\u0631\u06A9\u0632\u06CC \u062A\u0647\u0631\u0627\u0646 / \u0627\u0633\u062A\u0627\u0646 \u0627\u0644\u0628\u0631\u0632",
+        land_area: null,
+        main_crop: null,
         role: "admin"
       }
     });
@@ -2909,10 +4504,25 @@ async function seedDatabase() {
         password_hash: customerPasswordHash,
         full_name: "\u0645\u0647\u0646\u062F\u0633 \u0627\u062D\u0645\u062F \u06A9\u0631\u06CC\u0645\u06CC (\u06A9\u0634\u0627\u0648\u0631\u0632 \u0646\u0645\u0648\u0646\u0647 \u067E\u0633\u062A\u0647)",
         farm_location: "\u0627\u0633\u062A\u0627\u0646 \u06A9\u0631\u0645\u0627\u0646\u060C \u0631\u0641\u0633\u0646\u062C\u0627\u0646",
+        land_area: 18.5,
+        main_crop: "\u0628\u0627\u063A \u067E\u0633\u062A\u0647 \u0627\u06A9\u0628\u0631\u06CC \u0648 \u0627\u062D\u0645\u062F\u0622\u0642\u0627\u06CC\u06CC",
         role: "customer"
       }
     });
-    console.log("\u2705 [Dev] Admin and Customer sample users seeded successfully.");
+    const expertPasswordHash = await import_bcryptjs2.default.hash("expert123456", 10);
+    await User.findOrCreate({
+      where: { phone_number: "09190001122" },
+      defaults: {
+        phone_number: "09190001122",
+        password_hash: expertPasswordHash,
+        full_name: "\u062F\u06A9\u062A\u0631 \u0645\u062D\u0645\u062F\u0631\u0636\u0627 \u0635\u0627\u062F\u0642\u06CC (\u06A9\u0627\u0631\u0634\u0646\u0627\u0633 \u0627\u0631\u0634\u062F \u06AF\u06CC\u0627\u0647\u200C\u067E\u0632\u0634\u06A9\u06CC \u0648 \u062A\u063A\u0630\u06CC\u0647 \u0628\u0627\u063A\u0627\u062A)",
+        farm_location: "\u0627\u0633\u062A\u0627\u0646 \u06CC\u0632\u062F \u0648 \u06A9\u0631\u0645\u0627\u0646",
+        land_area: null,
+        main_crop: "\u0645\u0634\u0627\u0648\u0631 \u062A\u062E\u0635\u0635\u06CC \u0628\u0627\u063A\u0627\u062A \u067E\u0633\u062A\u0647 \u0648 \u0627\u0646\u0627\u0631",
+        role: "expert"
+      }
+    });
+    console.log("\u2705 [Dev] Admin, Customer, and Expert sample users seeded successfully.");
   } else {
     console.log("\u{1F6E1}\uFE0F [DB Seed] Production mode: Sample admin and customer creation skipped for security.");
     console.log("\u{1F6E1}\uFE0F To create an administrator in production, execute the create-admin script:");
@@ -2926,57 +4536,6 @@ if (process.argv[1]?.endsWith("seed.ts") || process.argv[1]?.endsWith("seed.js")
     process.exit(0);
   }).catch((err) => {
     console.error("\u274C Seeding failed with error:", err);
-    process.exit(1);
-  });
-}
-
-// server/scripts/syncDb.ts
-async function syncDatabase(options = { alter: true }) {
-  console.log("\u{1F504} [DB Sync] Connecting to database and syncing schemas...");
-  const conn = await testConnection();
-  if (!conn.success) {
-    throw new Error(`Failed to connect to database: ${conn.message}`);
-  }
-  const dialect = sequelize.getDialect();
-  if (dialect === "sqlite") {
-    await sequelize.sync();
-    try {
-      const [columns] = await sequelize.query("PRAGMA table_info(products);");
-      const hasIsActive = columns.some((col) => col.name === "is_active");
-      if (!hasIsActive) {
-        console.log("\u2139\uFE0F [DB Migration] Adding is_active column to products table...");
-        await sequelize.query("ALTER TABLE products ADD COLUMN is_active BOOLEAN NOT NULL DEFAULT 1;");
-      }
-    } catch (e) {
-      console.log("\u26A0\uFE0F [DB Migration note on products]:", e.message);
-    }
-    try {
-      const [userCols] = await sequelize.query("PRAGMA table_info(users);");
-      const hasRole = userCols.some((col) => col.name === "role");
-      if (!hasRole) {
-        console.log("\u2139\uFE0F [DB Migration] Adding role column to users table...");
-        await sequelize.query("ALTER TABLE users ADD COLUMN role VARCHAR(20) NOT NULL DEFAULT 'customer';");
-      }
-    } catch (e) {
-      console.log("\u26A0\uFE0F [DB Migration note on users]:", e.message);
-    }
-  } else {
-    const isProduction3 = process.env.NODE_ENV === "production";
-    if (isProduction3) {
-      console.log("\u{1F6E1}\uFE0F [DB Sync] Production mode: Running safe sequelize.sync() WITHOUT alter to prevent table corruption.");
-      await sequelize.sync();
-    } else {
-      await sequelize.sync(options);
-    }
-  }
-  console.log("\u2705 [DB Sync] All database tables (Categories, Products, Users, Orders, OrderItems, CartItems) synchronized successfully!");
-}
-if (process.argv[1]?.endsWith("syncDb.ts") || process.argv[1]?.endsWith("syncDb.js")) {
-  syncDatabase({ alter: process.env.NODE_ENV !== "production" }).then(() => {
-    console.log("\u{1F680} Database sync process finished.");
-    process.exit(0);
-  }).catch((err) => {
-    console.error("\u274C Database sync failed:", err);
     process.exit(1);
   });
 }
@@ -3063,12 +4622,741 @@ router7.post("/seed", authenticateToken, requireAdmin, async (req, res) => {
 });
 var system_default = router7;
 
+// server/routes/payment.ts
+var import_express8 = require("express");
+
+// server/controllers/paymentController.ts
+init_models();
+
+// server/services/paymentService.ts
+var PaymentService = class {
+  static getMerchantId() {
+    return process.env.ZARINPAL_MERCHANT_ID || "00000000-0000-0000-0000-000000000000";
+  }
+  static isSandbox() {
+    return process.env.ZARINPAL_SANDBOX !== "false";
+  }
+  /**
+   * Generates a payment request with ZarinPal
+   * @param amount Amount in Iranian Tomans
+   * @param description Transaction note
+   * @param callbackUrl Redirect URL after payment completion
+   * @param mobile Customer phone number
+   */
+  static async requestPayment(amount, description, callbackUrl, mobile) {
+    const merchantId = this.getMerchantId();
+    const isSandbox = this.isSandbox();
+    console.log(`\u{1F4B3} [PaymentService] Initiating payment request: ${amount} Tomans | Sandbox: ${isSandbox}`);
+    if (merchantId && merchantId !== "00000000-0000-0000-0000-000000000000" && !isSandbox) {
+      try {
+        const response = await fetch("https://api.zarinpal.com/pg/v4/payment/request.json", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Accept": "application/json"
+          },
+          body: JSON.stringify({
+            merchant_id: merchantId,
+            amount: amount * 10,
+            // ZarinPal v4 expects Rials (Toman * 10)
+            description,
+            callback_url: callbackUrl,
+            metadata: {
+              mobile: mobile || void 0
+            }
+          })
+        });
+        const data = await response.json();
+        if (data?.data?.code === 100 && data.data.authority) {
+          const authority = data.data.authority;
+          return {
+            success: true,
+            authority,
+            paymentUrl: `https://www.zarinpal.com/pg/StartPay/${authority}`,
+            message: "\u062F\u0631\u062E\u0648\u0627\u0633\u062A \u067E\u0631\u062F\u0627\u062E\u062A \u0628\u0647 \u062F\u0631\u06AF\u0627\u0647 \u0628\u0627\u0646\u06A9\u06CC \u0627\u0631\u0633\u0627\u0644 \u0634\u062F."
+          };
+        } else {
+          return {
+            success: false,
+            message: `\u062E\u0637\u0627\u06CC \u062F\u0631\u06AF\u0627\u0647 \u0632\u0631\u06CC\u0646\u200C\u067E\u0627\u0644: \u06A9\u062F ${data?.errors?.code || data?.data?.code}`
+          };
+        }
+      } catch (err) {
+        console.error("\u274C [PaymentService] Live ZarinPal connection error:", err);
+      }
+    }
+    const mockAuthority = `ZP-MOCK-${Date.now()}-${Math.floor(1e3 + Math.random() * 9e3)}`;
+    const separator = callbackUrl.includes("?") ? "&" : "?";
+    const simulatedGatewayUrl = `${callbackUrl}${separator}Authority=${mockAuthority}&Status=OK&simulated=true`;
+    return {
+      success: true,
+      authority: mockAuthority,
+      paymentUrl: simulatedGatewayUrl,
+      message: "\u062F\u0631\u062E\u0648\u0627\u0633\u062A \u067E\u0631\u062F\u0627\u062E\u062A \u0633\u0646\u062F\u0628\u0627\u06A9\u0633/\u0634\u0628\u06CC\u0647\u200C\u0633\u0627\u0632 \u0632\u0631\u06CC\u0646\u200C\u067E\u0627\u0644 \u0627\u06CC\u062C\u0627\u062F \u0634\u062F."
+    };
+  }
+  /**
+   * Verifies payment outcome with ZarinPal API
+   * @param authority Authority token from callback
+   * @param amount Amount in Iranian Tomans
+   */
+  static async verifyPayment(authority, amount) {
+    const merchantId = this.getMerchantId();
+    const isSandbox = this.isSandbox();
+    console.log(`\u{1F50D} [PaymentService] Verifying payment: ${authority} | Amount: ${amount} Tomans`);
+    if (authority.startsWith("ZP-MOCK-") || isSandbox) {
+      const mockRefId = `SHAPARAK-${Date.now().toString().slice(-8)}`;
+      return {
+        success: true,
+        refId: mockRefId,
+        cardPan: "6037-99**-****-1234",
+        code: 100,
+        message: "\u062A\u0631\u0627\u06A9\u0646\u0634 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u062F\u0631 \u0645\u062D\u06CC\u0637 \u0633\u0646\u062F\u0628\u0627\u06A9\u0633 \u0634\u0628\u06CC\u0647\u200C\u0633\u0627\u0632 \u0632\u0631\u06CC\u0646\u200C\u067E\u0627\u0644 \u062A\u0627\u06CC\u06CC\u062F \u0634\u062F."
+      };
+    }
+    try {
+      const response = await fetch("https://api.zarinpal.com/pg/v4/payment/verify.json", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Accept": "application/json"
+        },
+        body: JSON.stringify({
+          merchant_id: merchantId,
+          amount: amount * 10,
+          // Rials
+          authority
+        })
+      });
+      const data = await response.json();
+      if (data?.data?.code === 100 || data?.data?.code === 101) {
+        return {
+          success: true,
+          refId: String(data.data.ref_id),
+          cardPan: data.data.card_pan || null,
+          code: data.data.code,
+          message: "\u067E\u0631\u062F\u0627\u062E\u062A \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u062A\u0648\u0633\u0637 \u0634\u0627\u067E\u0631\u06A9 \u062A\u0627\u06CC\u06CC\u062F \u0634\u062F."
+        };
+      } else {
+        return {
+          success: false,
+          code: data?.errors?.code || data?.data?.code,
+          message: "\u062A\u0627\u06CC\u06CC\u062F \u062A\u0631\u0627\u06A9\u0646\u0634 \u062A\u0648\u0633\u0637 \u062F\u0631\u06AF\u0627\u0647 \u0632\u0631\u06CC\u0646\u200C\u067E\u0627\u0644 \u0646\u0627\u0645\u0648\u0641\u0642 \u0628\u0648\u062F \u06CC\u0627 \u062A\u0648\u0633\u0637 \u06A9\u0627\u0631\u0628\u0631 \u0644\u063A\u0648 \u0634\u062F."
+        };
+      }
+    } catch (err) {
+      console.error("\u274C [PaymentService] Live verify error:", err);
+      return {
+        success: false,
+        message: "\u062E\u0637\u0627 \u062F\u0631 \u0628\u0631\u0642\u0631\u0627\u0631\u06CC \u0627\u0631\u062A\u0628\u0627\u0637 \u0628\u0627 \u0648\u0628\u200C\u0633\u0631\u0648\u06CC\u0633 \u062A\u0627\u06CC\u06CC\u062F \u062A\u0631\u0627\u06A9\u0646\u0634 \u0628\u0627\u0646\u06A9\u06CC."
+      };
+    }
+  }
+};
+
+// server/controllers/paymentController.ts
+var requestPayment = async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    const { order_id } = req.body;
+    if (!userId) {
+      res.status(401).json({
+        success: false,
+        message: "\u0628\u0631\u0627\u06CC \u067E\u0631\u062F\u0627\u062E\u062A \u0622\u0646\u0644\u0627\u06CC\u0646 \u0627\u0628\u062A\u062F\u0627 \u0648\u0627\u0631\u062F \u062D\u0633\u0627\u0628 \u06A9\u0627\u0631\u0628\u0631\u06CC \u062E\u0648\u062F \u0634\u0648\u06CC\u062F."
+      });
+      return;
+    }
+    if (!order_id) {
+      res.status(400).json({
+        success: false,
+        message: "\u0634\u0646\u0627\u0633\u0647 \u0633\u0641\u0627\u0631\u0634 (order_id) \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A."
+      });
+      return;
+    }
+    const order = await Order.findByPk(order_id);
+    if (!order) {
+      res.status(404).json({
+        success: false,
+        message: "\u0633\u0641\u0627\u0631\u0634 \u0645\u0648\u0631\u062F \u0646\u0638\u0631 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F."
+      });
+      return;
+    }
+    if (order.user_id !== userId && req.user?.role !== "admin") {
+      res.status(403).json({
+        success: false,
+        message: "\u062F\u0633\u062A\u0631\u0633\u06CC \u063A\u06CC\u0631\u0645\u062C\u0627\u0632 \u0628\u0647 \u067E\u0631\u062F\u0627\u062E\u062A \u0627\u06CC\u0646 \u0633\u0641\u0627\u0631\u0634."
+      });
+      return;
+    }
+    if (order.payment_status === "paid") {
+      res.status(400).json({
+        success: false,
+        message: "\u0627\u06CC\u0646 \u0633\u0641\u0627\u0631\u0634 \u0642\u0628\u0644\u0627\u064B \u067E\u0631\u062F\u0627\u062E\u062A \u0634\u062F\u0647 \u0627\u0633\u062A."
+      });
+      return;
+    }
+    const amount = Number(order.total_price);
+    const description = `\u067E\u0631\u062F\u0627\u062E\u062A \u0633\u0641\u0627\u0631\u0634 \u0646\u0647\u0627\u062F\u0647\u200C\u0647\u0627\u06CC \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC \u06A9\u062F ${order.tracking_code}`;
+    const protocol = req.headers["x-forwarded-proto"] || req.protocol || "http";
+    const host = req.get("host") || "localhost:3000";
+    const callbackUrl = `${protocol}://${host}/api/v1/payment/verify`;
+    const paymentResult = await PaymentService.requestPayment(
+      amount,
+      description,
+      callbackUrl,
+      req.user?.phone_number
+    );
+    if (!paymentResult.success || !paymentResult.authority) {
+      res.status(400).json({
+        success: false,
+        message: paymentResult.message || "\u062E\u0637\u0627 \u062F\u0631 \u0627\u06CC\u062C\u0627\u062F \u062F\u0631\u062E\u0648\u0627\u0633\u062A \u067E\u0631\u062F\u0627\u062E\u062A \u062F\u0631\u06AF\u0627\u0647 \u0628\u0627\u0646\u06A9\u06CC."
+      });
+      return;
+    }
+    await PaymentTransaction.create({
+      order_id: order.id,
+      user_id: userId,
+      amount,
+      gateway: "zarinpal",
+      authority: paymentResult.authority,
+      status: "pending"
+    });
+    res.status(200).json({
+      success: true,
+      message: "\u062F\u0631\u06AF\u0627\u0647 \u067E\u0631\u062F\u0627\u062E\u062A \u0622\u0645\u0627\u062F\u0647 \u0627\u0646\u062A\u0642\u0627\u0644 \u0627\u0633\u062A.",
+      payment_url: paymentResult.paymentUrl,
+      authority: paymentResult.authority,
+      amount,
+      tracking_code: order.tracking_code
+    });
+  } catch (error) {
+    console.error("\u274C Error requesting payment:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627\u06CC \u0633\u0631\u0648\u0631 \u062F\u0631 \u0627\u062A\u0635\u0627\u0644 \u0628\u0647 \u062F\u0631\u06AF\u0627\u0647 \u067E\u0631\u062F\u0627\u062E\u062A",
+      ...devError(error)
+    });
+  }
+};
+var verifyPayment = async (req, res) => {
+  try {
+    const { Authority, Status } = req.query;
+    if (!Authority) {
+      res.status(400).send(`
+        <html dir="rtl"><body style="font-family:sans-serif;text-align:center;padding:50px;">
+          <h2 style="color:#d9534f;">\u062E\u0637\u0627: \u0634\u0646\u0627\u0633\u0647 \u062A\u0631\u0627\u06A9\u0646\u0634 (Authority) \u06CC\u0627\u0641\u062A \u0646\u0634\u062F.</h2>
+          <a href="/" style="color:#2D4F3E;">\u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0641\u0631\u0648\u0634\u06AF\u0627\u0647</a>
+        </body></html>
+      `);
+      return;
+    }
+    const transaction = await PaymentTransaction.findOne({
+      where: { authority: String(Authority) },
+      include: [{ model: Order, as: "order" }]
+    });
+    if (!transaction) {
+      res.status(404).send(`
+        <html dir="rtl"><body style="font-family:sans-serif;text-align:center;padding:50px;">
+          <h2 style="color:#d9534f;">\u062A\u0631\u0627\u06A9\u0646\u0634 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F \u06CC\u0627 \u0645\u0639\u062A\u0628\u0631 \u0646\u06CC\u0633\u062A.</h2>
+          <a href="/" style="color:#2D4F3E;">\u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0641\u0631\u0648\u0634\u06AF\u0627\u0647</a>
+        </body></html>
+      `);
+      return;
+    }
+    if (Status !== "OK") {
+      await transaction.update({ status: "failed" });
+      res.send(`
+        <!DOCTYPE html>
+        <html lang="fa" dir="rtl">
+        <head>
+          <meta charset="UTF-8">
+          <title>\u067E\u0631\u062F\u0627\u062E\u062A \u0646\u0627\u0645\u0648\u0641\u0642</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" />
+          <style>
+            body { font-family: 'Vazirmatn', sans-serif; background: #F4F1EA; color: #3C3A33; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+            .card { background: white; max-width: 480px; width: 100%; padding: 32px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.06); text-align: center; }
+            .icon { font-size: 48px; color: #DC2626; margin-bottom: 16px; }
+            h2 { margin: 0 0 12px; color: #991B1B; }
+            p { color: #6B7280; font-size: 14px; line-height: 1.6; }
+            .btn { display: inline-block; margin-top: 24px; padding: 12px 28px; background: #2D4F3E; color: white; text-decoration: none; border-radius: 12px; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="icon">\u274C</div>
+            <h2>\u062A\u0631\u0627\u06A9\u0646\u0634 \u067E\u0631\u062F\u0627\u062E\u062A \u0627\u0646\u062C\u0627\u0645 \u0646\u0634\u062F</h2>
+            <p>\u0641\u0631\u0622\u06CC\u0646\u062F \u067E\u0631\u062F\u0627\u062E\u062A \u062F\u0631 \u062F\u0631\u06AF\u0627\u0647 \u0628\u0627\u0646\u06A9\u06CC \u062A\u0648\u0633\u0637 \u06A9\u0627\u0631\u0628\u0631 \u0644\u063A\u0648 \u0634\u062F \u06CC\u0627 \u0628\u0627 \u062E\u0637\u0627 \u0645\u0648\u0627\u062C\u0647 \u06AF\u0631\u062F\u06CC\u062F. \u0645\u0628\u0644\u063A\u06CC \u0627\u0632 \u062D\u0633\u0627\u0628 \u0634\u0645\u0627 \u06A9\u0633\u0631 \u0646\u0634\u062F\u0647 \u0627\u0633\u062A.</p>
+            <a href="/" class="btn">\u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0641\u0631\u0648\u0634\u06AF\u0627\u0647 \u0648 \u062A\u0644\u0627\u0634 \u0645\u062C\u062F\u062F</a>
+          </div>
+        </body>
+        </html>
+      `);
+      return;
+    }
+    const verifyResult = await PaymentService.verifyPayment(String(Authority), Number(transaction.amount));
+    if (verifyResult.success && verifyResult.refId) {
+      await transaction.update({
+        status: "success",
+        ref_id: verifyResult.refId,
+        card_pan: verifyResult.cardPan || null
+      });
+      const order = await Order.findByPk(transaction.order_id);
+      if (order) {
+        order.payment_status = "paid";
+        order.status = "confirmed";
+        order.payment_ref_id = verifyResult.refId;
+        await order.save();
+      }
+      res.send(`
+        <!DOCTYPE html>
+        <html lang="fa" dir="rtl">
+        <head>
+          <meta charset="UTF-8">
+          <title>\u067E\u0631\u062F\u0627\u062E\u062A \u0645\u0648\u0641\u0642 \u0633\u0641\u0627\u0631\u0634 \u0646\u0647\u0627\u062F\u0647 \u06A9\u0634\u0627\u0648\u0631\u0632\u06CC</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" />
+          <style>
+            body { font-family: 'Vazirmatn', sans-serif; background: #F4F1EA; color: #3C3A33; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; box-sizing: border-box; }
+            .card { background: white; max-width: 500px; width: 100%; padding: 36px; border-radius: 24px; box-shadow: 0 12px 30px rgba(0,0,0,0.06); text-align: center; }
+            .icon { font-size: 54px; color: #16A34A; margin-bottom: 12px; }
+            h2 { margin: 0 0 10px; color: #15803D; font-size: 22px; }
+            .amount { font-size: 24px; font-weight: 800; color: #2D4F3E; margin: 16px 0; }
+            .info-box { background: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 14px; padding: 16px; margin: 20px 0; text-align: right; font-size: 13px; line-height: 2; }
+            .btn { display: inline-block; width: 100%; box-sizing: border-box; padding: 14px 20px; background: #2D4F3E; color: white; text-decoration: none; border-radius: 12px; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="icon">\u2705</div>
+            <h2>\u067E\u0631\u062F\u0627\u062E\u062A \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0646\u062C\u0627\u0645 \u0634\u062F</h2>
+            <div class="amount">${Number(transaction.amount).toLocaleString("fa-IR")} \u062A\u0648\u0645\u0627\u0646</div>
+            <div class="info-box">
+              <div><strong>\u06A9\u062F \u067E\u06CC\u06AF\u06CC\u0631\u06CC \u0628\u0627\u0646\u06A9\u06CC \u0634\u0627\u067E\u0631\u06A9:</strong> <span style="direction:ltr;display:inline-block;font-family:monospace;">${verifyResult.refId}</span></div>
+              <div><strong>\u06A9\u062F \u0633\u0641\u0627\u0631\u0634 \u0641\u0631\u0648\u0634\u06AF\u0627\u0647:</strong> ${order?.tracking_code || "---"}</div>
+              <div><strong>\u0648\u0636\u0639\u06CC\u062A \u0633\u0641\u0627\u0631\u0634:</strong> \u062A\u0627\u06CC\u06CC\u062F \u0634\u062F\u0647 \u0648 \u062F\u0631 \u0635\u0641 \u0622\u0645\u0627\u062F\u0647\u200C\u0633\u0627\u0632\u06CC \u0627\u0646\u0628\u0627\u0631</div>
+            </div>
+            <a href="/" class="btn">\u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u062D\u0633\u0627\u0628 \u0648 \u067E\u06CC\u06AF\u06CC\u0631\u06CC \u0633\u0641\u0627\u0631\u0634</a>
+          </div>
+        </body>
+        </html>
+      `);
+    } else {
+      await transaction.update({ status: "failed" });
+      res.send(`
+        <!DOCTYPE html>
+        <html lang="fa" dir="rtl">
+        <head>
+          <meta charset="UTF-8">
+          <title>\u062E\u0637\u0627 \u062F\u0631 \u062A\u0627\u06CC\u06CC\u062F \u067E\u0631\u062F\u0627\u062E\u062A</title>
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css" />
+          <style>
+            body { font-family: 'Vazirmatn', sans-serif; background: #F4F1EA; color: #3C3A33; display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
+            .card { background: white; max-width: 480px; width: 100%; padding: 32px; border-radius: 20px; box-shadow: 0 10px 25px rgba(0,0,0,0.06); text-align: center; }
+            .icon { font-size: 48px; color: #DC2626; margin-bottom: 16px; }
+            h2 { margin: 0 0 12px; color: #991B1B; }
+            p { color: #6B7280; font-size: 14px; line-height: 1.6; }
+            .btn { display: inline-block; margin-top: 24px; padding: 12px 28px; background: #2D4F3E; color: white; text-decoration: none; border-radius: 12px; font-weight: bold; }
+          </style>
+        </head>
+        <body>
+          <div class="card">
+            <div class="icon">\u26A0\uFE0F</div>
+            <h2>\u062E\u0637\u0627 \u062F\u0631 \u062A\u0627\u06CC\u06CC\u062F \u062A\u0631\u0627\u06A9\u0646\u0634</h2>
+            <p>${verifyResult.message}</p>
+            <a href="/" class="btn">\u0628\u0627\u0632\u06AF\u0634\u062A \u0628\u0647 \u0641\u0631\u0648\u0634\u06AF\u0627\u0647</a>
+          </div>
+        </body>
+        </html>
+      `);
+    }
+  } catch (error) {
+    console.error("\u274C Error in payment verify callback:", error);
+    res.status(500).send("\u062E\u0637\u0627\u06CC \u062F\u0627\u062E\u0644\u06CC \u0633\u0631\u0648\u0631 \u062F\u0631 \u062A\u0627\u06CC\u06CC\u062F \u062A\u0631\u0627\u06A9\u0646\u0634.");
+  }
+};
+
+// server/routes/payment.ts
+var router8 = (0, import_express8.Router)();
+router8.post("/request", authenticateToken, requestPayment);
+router8.get("/verify", verifyPayment);
+var payment_default = router8;
+
+// server/routes/recommendation.ts
+var import_express9 = require("express");
+var router9 = (0, import_express9.Router)();
+router9.get("/my", authenticateToken, getMyRecommendations);
+router9.post("/:id/accept", authenticateToken, acceptRecommendation);
+router9.post("/", authenticateToken, requireExpertOrAdmin, createRecommendation);
+router9.get("/farmers", authenticateToken, requireExpertOrAdmin, getFarmersListForExpert);
+router9.get("/admin", authenticateToken, requireAdmin, adminGetAllRecommendations);
+var recommendation_default = router9;
+
+// server/routes/coupon.ts
+var import_express10 = require("express");
+
+// server/controllers/couponController.ts
+init_models();
+var validateCoupon = async (req, res) => {
+  try {
+    const { code, order_amount } = req.body;
+    if (!code || typeof code !== "string") {
+      res.status(400).json({
+        success: false,
+        message: "\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0627\u0631\u0633\u0627\u0644\u06CC \u0646\u0627\u0645\u0639\u062A\u0628\u0631 \u0627\u0633\u062A"
+      });
+      return;
+    }
+    const cleanCode = code.trim().toUpperCase();
+    const subtotal = Math.max(0, Number(order_amount) || 0);
+    const coupon = await Coupon.findOne({
+      where: {
+        code: cleanCode
+      }
+    });
+    if (!coupon) {
+      res.status(404).json({
+        success: false,
+        message: "\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0648\u0627\u0631\u062F \u0634\u062F\u0647 \u0645\u0639\u062A\u0628\u0631 \u0646\u0645\u06CC\u200C\u0628\u0627\u0634\u062F"
+      });
+      return;
+    }
+    if (!coupon.is_active) {
+      res.status(400).json({
+        success: false,
+        message: "\u0627\u06CC\u0646 \u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u062F\u0631 \u062D\u0627\u0644 \u062D\u0627\u0636\u0631 \u063A\u06CC\u0631\u0641\u0639\u0627\u0644 \u0634\u062F\u0647 \u0627\u0633\u062A"
+      });
+      return;
+    }
+    if (coupon.expires_at && new Date(coupon.expires_at) < /* @__PURE__ */ new Date()) {
+      res.status(400).json({
+        success: false,
+        message: "\u0645\u0647\u0644\u062A \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u0627\u0632 \u0627\u06CC\u0646 \u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0628\u0647 \u067E\u0627\u06CC\u0627\u0646 \u0631\u0633\u06CC\u062F\u0647 \u0627\u0633\u062A"
+      });
+      return;
+    }
+    if (coupon.max_uses !== null && coupon.used_count >= coupon.max_uses) {
+      res.status(400).json({
+        success: false,
+        message: "\u0638\u0631\u0641\u06CC\u062A \u0627\u0633\u062A\u0641\u0627\u062F\u0647 \u0627\u0632 \u0627\u06CC\u0646 \u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u062A\u06A9\u0645\u06CC\u0644 \u0634\u062F\u0647 \u0627\u0633\u062A"
+      });
+      return;
+    }
+    if (subtotal < coupon.min_order_amount) {
+      res.status(400).json({
+        success: false,
+        message: `\u062D\u062F\u0627\u0642\u0644 \u0645\u0628\u0644\u063A \u0633\u0641\u0627\u0631\u0634 \u0628\u0631\u0627\u06CC \u0627\u0639\u0645\u0627\u0644 \u0627\u06CC\u0646 \u06A9\u062F ${Number(coupon.min_order_amount).toLocaleString("fa-IR")} \u062A\u0648\u0645\u0627\u0646 \u0645\u06CC\u200C\u0628\u0627\u0634\u062F`
+      });
+      return;
+    }
+    let discountAmount = 0;
+    if (coupon.discount_type === "percent") {
+      discountAmount = Math.round(subtotal * Number(coupon.discount_value) / 100);
+    } else {
+      discountAmount = Math.min(Number(coupon.discount_value), subtotal);
+    }
+    res.json({
+      success: true,
+      message: "\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u0639\u0645\u0627\u0644 \u0634\u062F",
+      data: {
+        coupon_id: coupon.id,
+        code: coupon.code,
+        discount_type: coupon.discount_type,
+        discount_value: Number(coupon.discount_value),
+        discount_amount: discountAmount
+      }
+    });
+  } catch (error) {
+    console.error("Error in validateCoupon:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0628\u0631\u0631\u0633\u06CC \u06A9\u062F \u062A\u062E\u0641\u06CC\u0641",
+      ...devError(error)
+    });
+  }
+};
+var adminGetAllCoupons = async (req, res) => {
+  try {
+    const coupons = await Coupon.findAll({
+      order: [["created_at", "DESC"]]
+    });
+    res.json({
+      success: true,
+      count: coupons.length,
+      data: coupons
+    });
+  } catch (error) {
+    console.error("Error in adminGetAllCoupons:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u062F\u0631\u06CC\u0627\u0641\u062A \u0644\u06CC\u0633\u062A \u06A9\u062F\u0647\u0627\u06CC \u062A\u062E\u0641\u06CC\u0641",
+      ...devError(error)
+    });
+  }
+};
+var adminCreateCoupon = async (req, res) => {
+  try {
+    const {
+      code,
+      discount_type = "percent",
+      discount_value,
+      min_order_amount = 0,
+      max_uses,
+      expires_at,
+      is_active = true
+    } = req.body;
+    if (!code || !discount_value) {
+      res.status(400).json({
+        success: false,
+        message: "\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0648 \u0645\u0642\u062F\u0627\u0631 \u062A\u062E\u0641\u06CC\u0641 \u0627\u0644\u0632\u0627\u0645\u06CC \u0627\u0633\u062A"
+      });
+      return;
+    }
+    const cleanCode = String(code).trim().toUpperCase();
+    const existing = await Coupon.findOne({ where: { code: cleanCode } });
+    if (existing) {
+      res.status(400).json({
+        success: false,
+        message: `\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \xAB${cleanCode}\xBB \u0642\u0628\u0644\u0627\u064B \u062A\u0639\u0631\u06CC\u0641 \u0634\u062F\u0647 \u0627\u0633\u062A`
+      });
+      return;
+    }
+    const coupon = await Coupon.create({
+      code: cleanCode,
+      discount_type: discount_type === "fixed" ? "fixed" : "percent",
+      discount_value: Number(discount_value),
+      min_order_amount: Math.max(0, Number(min_order_amount) || 0),
+      max_uses: max_uses ? Number(max_uses) : null,
+      used_count: 0,
+      expires_at: expires_at ? new Date(expires_at) : null,
+      is_active: Boolean(is_active)
+    });
+    res.status(201).json({
+      success: true,
+      message: "\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0627\u06CC\u062C\u0627\u062F \u0634\u062F",
+      data: coupon
+    });
+  } catch (error) {
+    console.error("Error in adminCreateCoupon:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u062B\u0628\u062A \u06A9\u062F \u062A\u062E\u0641\u06CC\u0641",
+      ...devError(error)
+    });
+  }
+};
+var adminUpdateCoupon = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const coupon = await Coupon.findByPk(id);
+    if (!coupon) {
+      res.status(404).json({
+        success: false,
+        message: `\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0628\u0627 \u0634\u0646\u0627\u0633\u0647 ${id} \u06CC\u0627\u0641\u062A \u0646\u0634\u062F`
+      });
+      return;
+    }
+    const {
+      code,
+      discount_type,
+      discount_value,
+      min_order_amount,
+      max_uses,
+      expires_at,
+      is_active
+    } = req.body;
+    if (code !== void 0) coupon.code = String(code).trim().toUpperCase();
+    if (discount_type !== void 0) coupon.discount_type = discount_type;
+    if (discount_value !== void 0) coupon.discount_value = Number(discount_value);
+    if (min_order_amount !== void 0) coupon.min_order_amount = Number(min_order_amount);
+    if (max_uses !== void 0) coupon.max_uses = max_uses ? Number(max_uses) : null;
+    if (expires_at !== void 0) coupon.expires_at = expires_at ? new Date(expires_at) : null;
+    if (is_active !== void 0) coupon.is_active = Boolean(is_active);
+    await coupon.save();
+    res.json({
+      success: true,
+      message: "\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u0628\u0647\u200C\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u0634\u062F",
+      data: coupon
+    });
+  } catch (error) {
+    console.error("Error in adminUpdateCoupon:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0628\u0647\u200C\u0631\u0648\u0632\u0631\u0633\u0627\u0646\u06CC \u06A9\u062F \u062A\u062E\u0641\u06CC\u0641",
+      ...devError(error)
+    });
+  }
+};
+var adminDeleteCoupon = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const coupon = await Coupon.findByPk(id);
+    if (!coupon) {
+      res.status(404).json({
+        success: false,
+        message: "\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F"
+      });
+      return;
+    }
+    await coupon.destroy();
+    res.json({
+      success: true,
+      message: "\u06A9\u062F \u062A\u062E\u0641\u06CC\u0641 \u0628\u0627 \u0645\u0648\u0641\u0642\u06CC\u062A \u062D\u0630\u0641 \u06AF\u0631\u062F\u06CC\u062F",
+      data: { id: Number(id) }
+    });
+  } catch (error) {
+    console.error("Error in adminDeleteCoupon:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u062D\u0630\u0641 \u06A9\u062F \u062A\u062E\u0641\u06CC\u0641",
+      ...devError(error)
+    });
+  }
+};
+
+// server/routes/coupon.ts
+var router10 = (0, import_express10.Router)();
+router10.post("/validate", authenticateToken, validateCoupon);
+router10.get("/admin", authenticateToken, requireAdmin, adminGetAllCoupons);
+router10.post("/admin", authenticateToken, requireAdmin, adminCreateCoupon);
+router10.put("/admin/:id", authenticateToken, requireAdmin, adminUpdateCoupon);
+router10.delete("/admin/:id", authenticateToken, requireAdmin, adminDeleteCoupon);
+var coupon_default = router10;
+
+// server/routes/wishlist.ts
+var import_express11 = require("express");
+
+// server/controllers/wishlistController.ts
+init_models();
+var getWishlist = async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    if (!userId) {
+      res.status(401).json({ success: false, message: "\u0644\u0637\u0641\u0627\u064B \u0627\u0628\u062A\u062F\u0627 \u0648\u0627\u0631\u062F \u0634\u0648\u06CC\u062F" });
+      return;
+    }
+    const items = await Wishlist.findAll({
+      where: { user_id: userId },
+      include: [
+        {
+          model: Product,
+          as: "product",
+          include: [{ model: Category, as: "category", attributes: ["id", "name"] }]
+        }
+      ],
+      order: [["created_at", "DESC"]]
+    });
+    res.json({
+      success: true,
+      count: items.length,
+      data: items
+    });
+  } catch (error) {
+    console.error("Error in getWishlist:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u0648\u0627\u06A9\u0634\u06CC \u0644\u06CC\u0633\u062A \u0639\u0644\u0627\u0642\u0647\u200C\u0645\u0646\u062F\u06CC\u200C\u0647\u0627",
+      ...devError(error)
+    });
+  }
+};
+var toggleWishlist = async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    const { productId } = req.params;
+    if (!userId) {
+      res.status(401).json({ success: false, message: "\u0644\u0637\u0641\u0627\u064B \u0627\u0628\u062A\u062F\u0627 \u0648\u0627\u0631\u062F \u0634\u0648\u06CC\u062F" });
+      return;
+    }
+    const product = await Product.findByPk(productId);
+    if (!product) {
+      res.status(404).json({ success: false, message: "\u0645\u062D\u0635\u0648\u0644 \u06CC\u0627\u0641\u062A \u0646\u0634\u062F" });
+      return;
+    }
+    const existing = await Wishlist.findOne({
+      where: {
+        user_id: userId,
+        product_id: productId
+      }
+    });
+    if (existing) {
+      await existing.destroy();
+      res.json({
+        success: true,
+        action: "removed",
+        message: "\u0645\u062D\u0635\u0648\u0644 \u0627\u0632 \u0644\u06CC\u0633\u062A \u0639\u0644\u0627\u0642\u0647\u200C\u0645\u0646\u062F\u06CC\u200C\u0647\u0627 \u062D\u0630\u0641 \u0634\u062F",
+        product_id: Number(productId)
+      });
+    } else {
+      await Wishlist.create({
+        user_id: userId,
+        product_id: Number(productId)
+      });
+      res.status(201).json({
+        success: true,
+        action: "added",
+        message: "\u0645\u062D\u0635\u0648\u0644 \u0628\u0647 \u0644\u06CC\u0633\u062A \u0639\u0644\u0627\u0642\u0647\u200C\u0645\u0646\u062F\u06CC\u200C\u0647\u0627 \u0627\u0636\u0627\u0641\u0647 \u0634\u062F",
+        product_id: Number(productId)
+      });
+    }
+  } catch (error) {
+    console.error("Error in toggleWishlist:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u062A\u063A\u06CC\u06CC\u0631 \u0648\u0636\u0639\u06CC\u062A \u0639\u0644\u0627\u0642\u0647\u200C\u0645\u0646\u062F\u06CC",
+      ...devError(error)
+    });
+  }
+};
+var removeFromWishlist = async (req, res) => {
+  try {
+    const userId = req.user?.id;
+    const { productId } = req.params;
+    if (!userId) {
+      res.status(401).json({ success: false, message: "\u0644\u0637\u0641\u0627\u064B \u0627\u0628\u062A\u062F\u0627 \u0648\u0627\u0631\u062F \u0634\u0648\u06CC\u062F" });
+      return;
+    }
+    const item = await Wishlist.findOne({
+      where: {
+        user_id: userId,
+        product_id: productId
+      }
+    });
+    if (item) {
+      await item.destroy();
+    }
+    res.json({
+      success: true,
+      message: "\u0645\u062D\u0635\u0648\u0644 \u0627\u0632 \u0644\u06CC\u0633\u062A \u0639\u0644\u0627\u0642\u0647\u200C\u0645\u0646\u062F\u06CC\u200C\u0647\u0627 \u062D\u0630\u0641 \u0634\u062F",
+      product_id: Number(productId)
+    });
+  } catch (error) {
+    console.error("Error in removeFromWishlist:", error);
+    res.status(500).json({
+      success: false,
+      message: "\u062E\u0637\u0627 \u062F\u0631 \u062D\u0630\u0641 \u0627\u0632 \u0644\u06CC\u0633\u062A \u0639\u0644\u0627\u0642\u0647\u200C\u0645\u0646\u062F\u06CC\u200C\u0647\u0627",
+      ...devError(error)
+    });
+  }
+};
+
+// server/routes/wishlist.ts
+var router11 = (0, import_express11.Router)();
+router11.use(authenticateToken);
+router11.get("/", getWishlist);
+router11.post("/:productId", toggleWishlist);
+router11.delete("/:productId", removeFromWishlist);
+var wishlist_default = router11;
+
 // server.ts
+init_database();
+init_models();
 import_dotenv3.default.config();
 var PORT = 3e3;
 var isProduction2 = process.env.NODE_ENV === "production";
 async function startServer() {
-  const app = (0, import_express8.default)();
+  const app = (0, import_express12.default)();
   app.set("trust proxy", 1);
   app.use(securityHeaders);
   const defaultAllowedOrigins = [
@@ -3112,12 +5400,12 @@ async function startServer() {
       allowedHeaders: ["Content-Type", "Authorization", "X-Requested-With", "Accept", "Origin"]
     })
   );
-  app.use(import_express8.default.json());
-  app.use(import_express8.default.urlencoded({ extended: true }));
+  app.use(import_express12.default.json());
+  app.use(import_express12.default.urlencoded({ extended: true }));
   const publicDir = import_path3.default.join(process.cwd(), "public");
   const uploadsDir = import_path3.default.join(publicDir, "uploads");
-  app.use("/uploads", import_express8.default.static(uploadsDir));
-  app.use("/public", import_express8.default.static(publicDir));
+  app.use("/uploads", import_express12.default.static(uploadsDir));
+  app.use("/public", import_express12.default.static(publicDir));
   try {
     console.log("\u{1F680} [Server] Initializing database connection...");
     await testConnection();
@@ -3142,6 +5430,11 @@ async function startServer() {
   app.use("/api/v1/orders", orders_default);
   app.use("/api/v1/admin", admin_default);
   app.use("/api/v1/system", system_default);
+  app.use("/api/v1/payment", payment_default);
+  app.use("/api/v1/recommendations", recommendation_default);
+  app.use("/api/v1/coupons", coupon_default);
+  app.use("/api/v1/wishlist", wishlist_default);
+  app.use("/api/v1/experts/farmers", recommendation_default);
   app.use("/api/auth", auth_default);
   app.use("/api/categories", categories_default);
   app.use("/api/products", products_default);
@@ -3149,6 +5442,10 @@ async function startServer() {
   app.use("/api/orders", orders_default);
   app.use("/api/admin", admin_default);
   app.use("/api/system", system_default);
+  app.use("/api/payment", payment_default);
+  app.use("/api/recommendations", recommendation_default);
+  app.use("/api/coupons", coupon_default);
+  app.use("/api/wishlist", wishlist_default);
   app.get(["/api/health", "/api/v1/health"], (req, res) => {
     res.json({
       success: true,
@@ -3230,7 +5527,7 @@ async function startServer() {
     const distPath = import_path3.default.join(process.cwd(), "dist");
     const indexPath = import_path3.default.join(distPath, "index.html");
     if (import_fs3.default.existsSync(distPath)) {
-      app.use(import_express8.default.static(distPath));
+      app.use(import_express12.default.static(distPath));
     }
     app.get("*", (req, res) => {
       if (import_fs3.default.existsSync(indexPath)) {

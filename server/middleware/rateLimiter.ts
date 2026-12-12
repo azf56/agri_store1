@@ -39,6 +39,44 @@ export const registerRateLimiter = rateLimit({
 });
 
 /**
+ * Rate Limiter for Sending OTP SMS to prevent SMS flood attacks & costs
+ * Max 5 SMS requests per 10 minutes per IP
+ */
+export const otpSendRateLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 5,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: {
+    xForwardedForHeader: false,
+    default: false,
+  },
+  message: {
+    success: false,
+    message: 'تعداد درخواست‌های ارسال پیامک بیش از حد مجاز است. لطفاً ۱۰ دقیقه دیگر مجدداً تلاش کنید.',
+  },
+});
+
+/**
+ * Rate Limiter for Verifying OTP to prevent brute-force guessing
+ * Max 15 verification attempts per 10 minutes per IP
+ */
+export const otpVerifyRateLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 15,
+  standardHeaders: true,
+  legacyHeaders: false,
+  validate: {
+    xForwardedForHeader: false,
+    default: false,
+  },
+  message: {
+    success: false,
+    message: 'تعداد تلاش‌های اعتبارسنجی کد پیامکی بیش از حد مجاز است. لطفاً کمی صبر کرده و مجدداً کد دریافت نمایید.',
+  },
+});
+
+/**
  * Rate Limiter for File Uploads (Product Images, MSDS documents)
  * Max 30 upload requests per 15 minutes per IP
  */

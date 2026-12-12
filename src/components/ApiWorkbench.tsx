@@ -6,7 +6,7 @@ interface EndpointDoc {
   method: 'GET' | 'POST' | 'PUT' | 'DELETE';
   path: string;
   title: string;
-  category: 'auth' | 'admin' | 'products' | 'categories' | 'cart' | 'orders' | 'system';
+  category: 'auth' | 'admin' | 'products' | 'categories' | 'cart' | 'orders' | 'system' | 'agrimanage';
   description: string;
   defaultBody?: any;
   defaultParams?: string;
@@ -303,6 +303,48 @@ export const ApiWorkbench: React.FC = () => {
       requiresAuth: true,
       description: 'اجرای sync بر روی ساختار مدل‌های Sequelize (نیاز به توکن مدیر)',
     },
+    // AgriManage Orchard Integration Endpoints
+    {
+      method: 'GET',
+      path: '/api/v1/store/products',
+      title: 'فید زنده کاتالوگ فروشگاه برای سامانه باغات (GET /api/v1/store/products)',
+      category: 'agrimanage',
+      requiresAuth: false,
+      description: 'کاتالوگ بلادرنگ اقلام موجود در انبار شامل ماده مؤثره، قیمت روز و پله‌های تخفیف عمده جهت استفاده کارشناسان AgriManage',
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/agrimanage/prescriptions',
+      title: 'استعلام نسخه‌های فنی و تطبیق هوشمند کالاها (GET /api/v1/agrimanage/prescriptions)',
+      category: 'agrimanage',
+      requiresAuth: false,
+      defaultParams: '?mobile=09131234567&crop=پسته&area=12',
+      description: 'استعلام نسخه باغبانی با شماره موبایل مشترک، محاسبه هوشمند تعداد بسته‌های مورد نیاز بر اساس مساحت باغ و اعمال تخفیف پلکانی',
+    },
+    {
+      method: 'POST',
+      path: '/api/v1/agrimanage/sync-order/1',
+      title: 'ارسال وب‌هوک تسویه سفارش به سامانه باغات (POST /api/v1/agrimanage/sync-order/:orderId)',
+      category: 'agrimanage',
+      requiresAuth: false,
+      description: 'ارسال مشخصات فاکتور و اقلام خریداری شده کشاورز به اندپوینت /api/v1/integration/order-sync سامانه AgriManage',
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/agrimanage/logs',
+      title: 'تاریخچه لاگ‌های ارسالی به AgriManage (GET /api/v1/agrimanage/logs)',
+      category: 'agrimanage',
+      requiresAuth: false,
+      description: 'دریافت تمام رکوردهای همگام‌سازی وب‌هوک، وضعیت HTTP و پاسخ‌های ثبت شده در جدول agrimanage_sync_logs',
+    },
+    {
+      method: 'GET',
+      path: '/api/v1/agrimanage/config',
+      title: 'وضعیت تنظیمات و پارامترهای اتصال AgriManage (GET /api/v1/agrimanage/config)',
+      category: 'agrimanage',
+      requiresAuth: false,
+      description: 'مشاهده آدرس سرور باغات، وضعیت API Key و فعال بودن حالت شبیه‌سازی باغات پسته',
+    },
   ];
 
   const [selectedEndpoint, setSelectedEndpoint] = useState<EndpointDoc>(endpoints[0]);
@@ -417,6 +459,8 @@ export const ApiWorkbench: React.FC = () => {
         return 'bg-[#C27E47] text-white';
       case 'categories':
         return 'bg-[#8BA888] text-white';
+      case 'agrimanage':
+        return 'bg-emerald-900 text-emerald-200 border border-emerald-400/50';
       default:
         return 'bg-[#6B685E] text-white';
     }
