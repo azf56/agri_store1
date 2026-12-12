@@ -154,13 +154,14 @@ export const buildAbsoluteUploadUrl = (req: Request, relativePath: string): stri
     process.env.BASE_URL ||
     process.env.APP_URL ||
     process.env.SERVER_URL ||
-    (process.env.NODE_ENV === 'production' ? 'https://api.shop.avinia.ir' : '');
+    '';
   if (baseUrlEnv) {
     return `${baseUrlEnv.replace(/\/$/, '')}${cleanPath}`;
   }
-  const protocol = req.headers['x-forwarded-proto'] || req.protocol || 'http';
-  const host = req.get('host') || 'localhost:3000';
-  return `${protocol}://${host}${cleanPath}`;
+  const protocolHeader = req.headers['x-forwarded-proto'];
+  const protocol = (Array.isArray(protocolHeader) ? protocolHeader[0] : protocolHeader) || req.protocol || 'https';
+  const host = req.get('host') || 'shop.avinia.ir';
+  return `${protocol.split(',')[0].trim()}://${host}${cleanPath}`;
 };
 
 // Raw Multer instance with 10MB overall ceiling

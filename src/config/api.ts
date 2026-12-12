@@ -1,29 +1,15 @@
 /**
  * Global API and Domain Configuration for AgriStore
- * Frontend: https://shop.avinia.ir
- * Backend API: https://api.shop.avinia.ir
+ * Unified Frontend + Backend API on: https://shop.avinia.ir
  */
 
 export const getBackendUrl = (): string => {
-  // 1. Explicit Vite env variable
+  // 1. Explicit Vite env variable (only needed if backend is hosted on a separate domain)
   if (import.meta.env.VITE_API_BASE_URL) {
     return import.meta.env.VITE_API_BASE_URL.replace(/\/$/, '');
   }
 
-  // 2. Auto-detect production custom domain
-  if (typeof window !== 'undefined') {
-    const host = window.location.hostname.toLowerCase();
-    // If frontend is running separately on shop.avinia.ir and API is at api.shop.avinia.ir
-    if (host === 'shop.avinia.ir') {
-      return 'https://api.shop.avinia.ir';
-    }
-    // If accessing api.shop.avinia.ir directly or localhost/preview
-    if (host === 'api.shop.avinia.ir') {
-      return '';
-    }
-  }
-
-  // 3. Fallback for local development and preview environment (same origin proxy)
+  // 2. Same-origin for unified deployment (shop.avinia.ir, localhost, preview)
   return '';
 };
 
@@ -34,9 +20,8 @@ export const FRONTEND_URL = (
 ).replace(/\/$/, '');
 
 /**
- * Builds the full API URL.
- * When on shop.avinia.ir, apiUrl('/api/v1/products') becomes https://api.shop.avinia.ir/api/v1/products.
- * In local dev, it stays as /api/v1/products.
+ * Builds the API URL (defaults to same-origin relative path like /api/v1/products
+ * unless VITE_API_BASE_URL is explicitly configured).
  */
 export const apiUrl = (path: string): string => {
   if (!path) return '';
@@ -52,8 +37,8 @@ export const apiUrl = (path: string): string => {
 };
 
 /**
- * Enhanced fetch wrapper that automatically routes relative API requests
- * to the correct backend host (api.shop.avinia.ir in production).
+ * Enhanced fetch wrapper that routes relative API requests
+ * to the configured backend host (or same-origin /api by default).
  */
 export const apiFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
   if (typeof input === 'string') {
