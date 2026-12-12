@@ -1,9 +1,9 @@
 import express from 'express';
 import path from 'path';
 import fs from 'fs';
+import { fileURLToPath } from 'url';
 import cors from 'cors';
 import multer from 'multer';
-import { createServer as createViteServer } from 'vite';
 import dotenv from 'dotenv';
 import { devError } from './server/config/env.js';
 import { securityHeaders } from './server/middleware/security.js';
@@ -24,12 +24,30 @@ import { getStoreProducts } from './server/controllers/agriManageController.js';
 import { testConnection } from './server/config/database.js';
 import { syncDatabase } from './server/scripts/syncDb.js';
 import { seedDatabase } from './server/scripts/seed.js';
-import { Category, Product, User } from './server/models/index.js';
+import { Category, Product } from './server/models/index.js';
 
+// Resolve current directory in both CommonJS (__dirname) and ESM (import.meta.url)
+const getAppDir = (): string => {
+  if (typeof __dirname !== 'undefined') {
+    return __dirname;
+  }
+  const metaUrl = (import.meta as { url?: string } | undefined)?.url;
+  if (metaUrl) {
+    return path.dirname(fileURLToPath(metaUrl));
+  }
+  return process.cwd();
+};
+
+const appDir = getAppDir();
+const isInsideDist = path.basename(appDir) === 'dist';
+const projectRoot = isInsideDist ? path.resolve(appDir, '..') : appDir;
+const distPath = isInsideDist ? appDir : path.join(projectRoot, 'dist');
+
+dotenv.config({ path: path.join(projectRoot, '.env') });
 dotenv.config();
 
-// Port configuration (defaults to 3000)
-const PORT = 3000;
+// Port configuration (respects cPanel/Passenger PORT or defaults to 3000)
+const PORT = Number(process.env.PORT) || 3000;
 const isProduction = process.env.NODE_ENV === 'production';
 
 async function startServer() {
@@ -103,7 +121,7 @@ async function startServer() {
   app.use(express.urlencoded({ extended: true }));
 
   // Static directory for uploaded files (product images, MSDS pdfs)
-  const publicDir = path.join(process.cwd(), 'public');
+  const publicDir = path.join(projectRoot, 'public');
   const uploadsDir = path.join(publicDir, 'uploads');
   app.use('/uploads', express.static(uploadsDir));
   app.use('/public', express.static(publicDir));
@@ -178,8 +196,8 @@ async function startServer() {
     });
   });
 
-  // 404 JSON handler for any unmatched /api routes (prevents returning HTML to API callers)
-  app.all('/api/*', (req, res) => {
+  // 404 JSON handler for any unmatched /api routes (Express 4 & 5 compatible)
+  app.use('/api', (req, res) => {
     res.status(404).json({
       success: false,
       message: `مسیر API یافت نشد: ${req.method} ${req.originalUrl}`,
@@ -259,32 +277,56 @@ async function startServer() {
   // Frontend Serving (Vite dev middleware or Static dist)
   // ==========================================
   if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',
     });
     app.use(vite.middlewares);
   } else {
-    const distPath = path.join(process.cwd(), 'dist');
     const indexPath = path.join(distPath, 'index.html');
 
     if (fs.existsSync(distPath)) {
-      app.use(express.static(distPath));
+      app.use(
+        express.static(distPath, {
+          setHeaders: (res, filePath) => {
+            if (filePath.endsWith('.css')) {
+              res.setHeader('Content-Type', 'text/css; charset=utf-8');
+            } else if (
+              filePath.endsWith('.js') ||
+              filePath.endsWith('.mjs') ||
+              filePath.endsWith('.cjs')
+            ) {
+              res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
+            }
+          },
+        })
+      );
     }
 
-    app.get('*', (req, res) => {
-      if (fs.existsSync(indexPath)) {
-        res.sendFile(indexPath);
-      } else {
-        res.json({
-          status: 'online',
-          service: 'AgriStore REST API Server',
-          domain: 'api.shop.avinia.ir',
-          frontend_domain: 'shop.avinia.ir',
-          health_check: '/api/v1/health',
-          message: 'Web service is active and ready for client requests.',
-        });
+    // SPA Fallback compatible with Express 5 (avoids '*' wildcard route syntax)
+    app.use((req, res, next) => {
+      if (req.method !== 'GET' && req.method !== 'HEAD') {
+        return next();
       }
+      if (
+        req.path.startsWith('/api') ||
+        req.path.startsWith('/uploads') ||
+        req.path.startsWith('/public') ||
+        req.path.startsWith('/assets/')
+      ) {
+        return next();
+      }
+      if (fs.existsSync(indexPath)) {
+        return res.sendFile(indexPath);
+      }
+      return res.json({
+        status: 'online',
+        service: 'AgriStore REST API Server',
+        domain: 'shop.avinia.ir',
+        health_check: '/api/v1/health',
+        message: 'Web service is active and ready for client requests.',
+      });
     });
   }
 
