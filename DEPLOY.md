@@ -1,8 +1,8 @@
-# راهنمای دیپلوی خودکار و دستی پروژه `agri_store` روی هاست cPanel (LiteSpeed / Passenger)
+# راهنمای دیپلوی خودکار و دستی پروژه `agri_store1` روی هاست cPanel (LiteSpeed / Passenger)
 
-- **نام پروژه:** `agri_store`
+- **نام پروژه:** `agri_store1`
 - **دامنه اصلی:** `shop.avinia.ir`
-- **مسیر برنامه روی سرور cPanel:** `/home/mjzgukzg/shop.avinia.ir`
+- **مسیر پیش‌فرض برنامه روی سرور cPanel:** `/home/mjzgukzg/repositories/agri_store1`
 - **برنچ دیپلوی:** `main`
 - **نقطه ورود Node.js (Startup File):** `app.js` (باندل سرور در `dist/server.cjs`)
 
@@ -13,16 +13,11 @@
 برای اینکه GitHub Actions پوشه `dist/` را دقیقاً در مسیر اصلی برنامه آپلود کند و مسیر تو در تو مثل `dist/dist/` ساخته نشود:
 
 1. در cPanel وارد بخش **FTP Accounts** شوید و یک اکانت FTP جدید بسازید.
-2. فیلد **Directory** (مسیر ریشه اکانت FTP) را دقیقاً برابر با مسیر ریشه برنامه یا ریپو روی سرور قرار دهید:
-   - اگر برنامه مستقیم در مسیر دامنه است:
-     ```text
-     /home/mjzgukzg/shop.avinia.ir
-     ```
-   - اگر از cPanel Git Version Control با مسیر ریپو استفاده می‌کنید:
-     ```text
-     /home/mjzgukzg/repositories/agri_store
-     ```
-   > ⚠️ **نکته کلیدی:** اکانت FTP باید دقیقاً به ریشه پوشه پروژه اشاره کند (نه داخل پوشه `dist` و نه داخل `public_html`)، تا اکشن دیپلوی با تنظیم `server-dir: /dist/` فایل‌ها را مستقیماً داخل `.../dist/` قرار دهد.
+2. فیلد **Directory** (مسیر ریشه اکانت FTP) را دقیقاً برابر با مسیر ریپو روی سرور قرار دهید:
+   ```text
+   /home/mjzgukzg/repositories/agri_store1
+   ```
+   > ⚠️ **نکته کلیدی:** اکانت FTP باید دقیقاً به `/home/mjzgukzg/repositories/agri_store1` اشاره کند (نه داخل پوشه `dist` و نه داخل `public_html`)، تا اکشن دیپلوی با تنظیم `server-dir: /dist/` فایل‌ها را مستقیماً داخل `/home/mjzgukzg/repositories/agri_store1/dist/` قرار دهد.
 
 ---
 
@@ -42,7 +37,7 @@
 پس از ثبت این ۳ Secret، با هر `push` روی برنچ `main`، ورک‌فلو `.github/workflows/deploy.yml` به‌صورت خودکار:
 1. فرانت‌اند را در `dist/` و سرور را به‌صورت باندل مستقل در `dist/server.cjs` می‌سازد.
 2. فایل `.htaccess` را به `dist/.htaccess` کپی می‌کند.
-3. محتویات `./dist/` را به `/dist/` روی سرور آپلود می‌کند.
+3. محتویات `./dist/` را به `/dist/` روی سرور (یعنی `/home/mjzgukzg/repositories/agri_store1/dist/`) آپلود می‌کند.
 
 ---
 
@@ -52,7 +47,7 @@
 
 - **Node.js version:** `22` (یا `20`)
 - **Application mode:** `Production`
-- **Application root:** `/home/mjzgukzg/shop.avinia.ir`
+- **Application root:** `/home/mjzgukzg/repositories/agri_store1`
 - **Application URL:** `shop.avinia.ir`
 - **Application startup file:** `app.js`
 
@@ -81,14 +76,14 @@
 ### روش ب) از طریق SSH یا Terminal در cPanel
 برای ری‌استارت سریع LiteSpeed / Passenger بدون نیاز به پنل:
 ```bash
-cd /home/mjzgukzg/shop.avinia.ir
+cd /home/mjzgukzg/repositories/agri_store1
 mkdir -p tmp && touch tmp/restart.txt
 ```
 
 ### روش ج) دیپلوی دستی کامل روی سرور با `update.sh`
 اگر بخواهید کدها را مستقیم از گیت روی سرور بگیرید، بیلد کنید و ری‌استارت بزنید:
 ```bash
-cd /home/mjzgukzg/shop.avinia.ir
+cd /home/mjzgukzg/repositories/agri_store1
 chmod +x update.sh
 ./update.sh
 ```

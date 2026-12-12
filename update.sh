@@ -3,20 +3,21 @@ set -euo pipefail
 
 # =========================================================
 # Manual Build & Restart Script for cPanel SSH / Terminal
-# Project: agri_store | Domain: shop.avinia.ir
+# Project: agri_store1 | Domain: shop.avinia.ir
+# Default Path: /home/mjzgukzg/repositories/agri_store1
 # =========================================================
 
 CPANEL_USER="mjzgukzg"
-REPO_NAME="agri_store"
-PRIMARY_DIR="/home/${CPANEL_USER}/shop.avinia.ir"
-REPO_DIR="/home/${CPANEL_USER}/repositories/${REPO_NAME}"
+REPO_NAME="agri_store1"
+PRIMARY_DIR="/home/${CPANEL_USER}/repositories/${REPO_NAME}"
+ALT_DIR="/home/${CPANEL_USER}/shop.avinia.ir"
 
 if [ -d "${PRIMARY_DIR}/.git" ] || [ -f "${PRIMARY_DIR}/package.json" ]; then
   APP_DIR="${PRIMARY_DIR}"
-elif [ -d "${REPO_DIR}" ]; then
-  APP_DIR="${REPO_DIR}"
+elif [ -d "${ALT_DIR}" ]; then
+  APP_DIR="${ALT_DIR}"
 else
-  echo "❌ Error: Neither ${PRIMARY_DIR} nor ${REPO_DIR} was found."
+  echo "❌ Error: Neither ${PRIMARY_DIR} nor ${ALT_DIR} was found."
   exit 1
 fi
 
@@ -26,12 +27,12 @@ cd "${APP_DIR}"
 # Activate cPanel Node.js virtual environment (Node 22 or 20)
 NODE_VENV_FOUND=0
 for VENV_ACTIVATE in \
-  "/home/${CPANEL_USER}/nodevenv/shop.avinia.ir/22/bin/activate" \
-  "/home/${CPANEL_USER}/nodevenv/shop.avinia.ir/20/bin/activate" \
   "/home/${CPANEL_USER}/nodevenv/repositories/${REPO_NAME}/22/bin/activate" \
   "/home/${CPANEL_USER}/nodevenv/repositories/${REPO_NAME}/20/bin/activate" \
   "/home/${CPANEL_USER}/nodevenv/${REPO_NAME}/22/bin/activate" \
-  "/home/${CPANEL_USER}/nodevenv/${REPO_NAME}/20/bin/activate"
+  "/home/${CPANEL_USER}/nodevenv/${REPO_NAME}/20/bin/activate" \
+  "/home/${CPANEL_USER}/nodevenv/shop.avinia.ir/22/bin/activate" \
+  "/home/${CPANEL_USER}/nodevenv/shop.avinia.ir/20/bin/activate"
 do
   if [ -f "${VENV_ACTIVATE}" ]; then
     echo "🟢 Activating nodevenv: ${VENV_ACTIVATE}"

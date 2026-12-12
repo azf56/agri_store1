@@ -1,12 +1,12 @@
 ---
 deployment:
   tasks:
-    - export DEPLOYPATH=/home/mjzgukzg/shop.avinia.ir
+    - export DEPLOYPATH=/home/mjzgukzg/repositories/agri_store1
     - /bin/mkdir -p $DEPLOYPATH/dist $DEPLOYPATH/tmp $DEPLOYPATH/public/uploads
-    - /bin/cp -f app.js $DEPLOYPATH/app.js
-    - /bin/cp -f package.json $DEPLOYPATH/package.json
-    - '[ -f .htaccess ] && /bin/cp -f .htaccess $DEPLOYPATH/.htaccess || true'
-    - '[ -d dist ] && /bin/cp -Rf dist/* $DEPLOYPATH/dist/ || true'
+    - '[ "$(pwd -P)" != "$DEPLOYPATH" ] && /bin/cp -f app.js $DEPLOYPATH/app.js || true'
+    - '[ "$(pwd -P)" != "$DEPLOYPATH" ] && /bin/cp -f package.json $DEPLOYPATH/package.json || true'
+    - '[ "$(pwd -P)" != "$DEPLOYPATH" ] && [ -f .htaccess ] && /bin/cp -f .htaccess $DEPLOYPATH/.htaccess || true'
+    - '[ "$(pwd -P)" != "$DEPLOYPATH" ] && [ -d dist ] && /bin/cp -Rf dist/* $DEPLOYPATH/dist/ || true'
     - '[ -f .htaccess ] && /bin/cp -f .htaccess $DEPLOYPATH/dist/.htaccess || true'
     - /usr/bin/find $DEPLOYPATH/dist -type d -exec /bin/chmod 755 {} +
     - /usr/bin/find $DEPLOYPATH/dist -type f -exec /bin/chmod 644 {} +

@@ -62,7 +62,7 @@ if (fs.existsSync(serverBundlePath)) {
        <li>یا از طریق <strong>GitHub Actions</strong> یک بار روی برنچ <code>main</code> پوش کنید تا پوشه <code>dist/</code> خودکار روی سرور آپلود شود.</li>
        <li>یا در ترمینال SSH سرور cPanel دستورات زیر را اجرا کنید:</li>
      </ol>
-     <pre>cd /home/mjzgukzg/shop.avinia.ir
+     <pre>cd /home/mjzgukzg/repositories/agri_store1
 npm install --no-audit --no-fund
 npm run build
 mkdir -p tmp && touch tmp/restart.txt</pre>

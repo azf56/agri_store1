@@ -1,4 +1,4 @@
-name: Deploy agri_store to cPanel
+name: Deploy agri_store1 to cPanel
 
 on:
   push:
