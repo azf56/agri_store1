@@ -1,4 +1,4 @@
-const CACHE_NAME = 'agristore-static-v1';
+const CACHE_NAME = 'agristore-static-v2';
 
 // Static assets to precache for fast shell loading
 const STATIC_ASSETS = [
@@ -6,7 +6,6 @@ const STATIC_ASSETS = [
   '/index.html',
   '/manifest.json',
   '/icon.svg',
-  'https://fonts.googleapis.com/css2?family=Vazirmatn:wght@300;400;500;600;700;800&display=swap'
 ];
 
 self.addEventListener('install', (event) => {
@@ -28,6 +27,7 @@ self.addEventListener('activate', (event) => {
           if (key !== CACHE_NAME) {
             return caches.delete(key);
           }
+          return Promise.resolve();
         })
       );
     })
@@ -36,35 +36,62 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
-  const url = new URL(event.request.url);
+  let url;
+  try {
+    url = new URL(event.request.url);
+  } catch {
+    return;
+  }
 
-  // CRITICAL RULE: NEVER cache API endpoints (/api/*) or database data
-  if (url.pathname.startsWith('/api/') || event.request.method !== 'GET') {
-    return; // Pass through directly to network
+  // Ignore unsupported schemes (e.g. chrome-extension://, moz-extension://, data:, blob:)
+  if (url.protocol !== 'http:' && url.protocol !== 'https:') {
+    return;
+  }
+
+  // Ignore cross-origin requests so third-party/extension assets are never cached
+  if (url.origin !== self.location.origin) {
+    return;
+  }
+
+  // CRITICAL RULE: NEVER cache API endpoints (/api/*), dev source (/src/*), or non-GET requests
+  if (
+    event.request.method !== 'GET' ||
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/src/') ||
+    url.pathname.startsWith('/uploads/')
+  ) {
+    return;
   }
 
   // Network-first strategy for HTML documents to get latest app shell
   if (event.request.mode === 'navigate') {
     event.respondWith(
       fetch(event.request).catch(() => {
-        return caches.match('/index.html') || caches.match('/');
+        return caches.match('/index.html').then((res) => res || caches.match('/'));
       })
     );
     return;
   }
 
-  // Stale-while-revalidate for static assets (JS, CSS, fonts, icons)
+  // Stale-while-revalidate for same-origin static assets (JS, CSS, icons)
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
-      const fetchPromise = fetch(event.request).then((networkResponse) => {
-        if (networkResponse && networkResponse.status === 200 && networkResponse.type === 'basic') {
-          const responseToCache = networkResponse.clone();
-          caches.open(CACHE_NAME).then((cache) => {
-            cache.put(event.request, responseToCache);
-          });
-        }
-        return networkResponse;
-      }).catch(() => cachedResponse);
+      const fetchPromise = fetch(event.request)
+        .then((networkResponse) => {
+          if (
+            networkResponse &&
+            networkResponse.status === 200 &&
+            networkResponse.type === 'basic'
+          ) {
+            const responseToCache = networkResponse.clone();
+            caches
+              .open(CACHE_NAME)
+              .then((cache) => cache.put(event.request, responseToCache))
+              .catch(() => {});
+          }
+          return networkResponse;
+        })
+        .catch(() => cachedResponse);
 
       return cachedResponse || fetchPromise;
     })

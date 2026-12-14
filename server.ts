@@ -67,7 +67,10 @@ async function startServer() {
     'http://127.0.0.1:3000',
     'http://127.0.0.1:5173',
     'https://shop.avinia.ir',
-    'https://api.shop.avinia.ir',
+    'https://www.shop.avinia.ir',
+    'https://avinia.ir',
+    'https://www.avinia.ir',
+    '*.avinia.ir',
     '*.run.app',
     '*.googleusercontent.com',
   ];
@@ -76,15 +79,10 @@ async function startServer() {
     ? process.env.ALLOWED_ORIGINS.split(',').map((o) => o.trim()).filter(Boolean)
     : [];
 
-  if (isProduction && envAllowedOrigins.length === 0) {
-    console.warn('⚠️ [CORS Warning] ALLOWED_ORIGINS environment variable is not defined in production.');
-    console.warn(`⚠️ [CORS Warning] Falling back to default allowed production origins: ${defaultAllowedOrigins.join(', ')}`);
-  }
-
-  // Active allowed origins: Use ALLOWED_ORIGINS if configured, otherwise default allowed list
-  const allowedOriginsList = envAllowedOrigins.length > 0
-    ? envAllowedOrigins
-    : defaultAllowedOrigins;
+  // Active allowed origins: Merge default domain origins with any extra ALLOWED_ORIGINS from env
+  const allowedOriginsList = Array.from(
+    new Set([...defaultAllowedOrigins, ...envAllowedOrigins])
+  );
 
   app.use(
     cors({
@@ -276,7 +274,7 @@ async function startServer() {
   // ==========================================
   // Frontend Serving (Vite dev middleware or Static dist)
   // ==========================================
-  if (!isProduction) {
+  if (!isProduction && !isInsideDist) {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },

@@ -51,6 +51,9 @@
 - **Application URL:** `shop.avinia.ir`
 - **Application startup file:** `app.js`
 
+> ⚠️ **هشدار بسیار مهم درباره Document Root دامنه:**  
+> در بخش **Domains** سی‌پنل، مسیر **Document Root** دامنه `shop.avinia.ir` را روی `/home/mjzgukzg/shop.avinia.ir` نگه دارید و **هرگز** آن را روی `/home/mjzgukzg/repositories/agri_store1` تنظیم نکنید؛ چون فایل `index.html` ریشه مخزن مخصوص محیط توسعه (`src/main.tsx`) است و اگر LiteSpeed آن را مستقیم سرو کند خطای MIME `application/octet-stream` برای `main.tsx` رخ می‌دهد. وقتی Document Root روی `/home/mjzgukzg/shop.avinia.ir` باشد، Passenger همه درخواست‌ها را به `app.js` و `dist/index.html` هدایت می‌کند.
+
 ### متغیرهای محیطی (Environment Variables) پیشنهادی در پنل Node.js App یا فایل `.env`:
 - `NODE_ENV=production`
 - `JWT_SECRET=<یک کلید تصادفی امن و طولانی>`
